@@ -171,9 +171,9 @@
 - Modify: `Sources/SkitchoUI/Canvas/CanvasView.swift`
 - Modify: `Tests/SkitchoUITests/CanvasMappingTests.swift`
 
-- [ ] write tests: `interpolationQuality(forZoom:)` is `.none` for 1.25, 2 and 8, and `.high` for 1, 0.5 and 0.1
-- [ ] implement it and apply it in `draw(_:)` before `DocumentRenderer.draw`; `flatten` (export) unchanged
-- [ ] run the tests; they must pass before Task 8
+- [x] write tests: `interpolationQuality(forZoom:)` is `.none` for 1.25, 2 and 8, and `.high` for 1, 0.5 and 0.1
+- [x] implement it and apply it in `draw(_:)` before `DocumentRenderer.draw`; `flatten` (export) unchanged
+- [x] run the tests; they must pass before Task 8
 
 ### Task 8: Verify acceptance criteria
 - [ ] the live preview shows grey tiles while dragging and while moving the slider; Apply matches the preview pixel for pixel (test from Task 5)

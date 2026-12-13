@@ -441,6 +441,12 @@ public final class CanvasView: NSView {
 
   // MARK: Drawing
 
+  /// Interpolation used to scale the bitmap on screen: nearest neighbour above 100% (crisp pixels and mosaic
+  /// tiles), smoothing at 100% and below. Export (`DocumentRenderer.flatten`) always uses `.high`.
+  public static func interpolationQuality(forZoom zoom: Double) -> CGInterpolationQuality {
+    zoom > 1 ? .none : .high
+  }
+
   public override func draw(_ dirtyRect: NSRect) {
     guard let context = NSGraphicsContext.current?.cgContext else { return }
     let geometry = canvasGeometry
@@ -466,6 +472,7 @@ public final class CanvasView: NSView {
     // The active tool's live preview goes under the elements (afterBase is called in document space).
     let controller = activeController
     let zoom = zoom
+    context.interpolationQuality = Self.interpolationQuality(forZoom: zoom)
     DocumentRenderer.draw(editor.document, in: context, scale: zoom, shadows: true) { documentContext in
       controller.underlay(in: documentContext, zoom: zoom)
     }

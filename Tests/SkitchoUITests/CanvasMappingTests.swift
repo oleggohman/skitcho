@@ -65,6 +65,18 @@ import struct SkitchoCore.Document
     #expect(canvas.isFlipped)
   }
 
+  // Above 100% the bitmap is scaled with nearest neighbour (crisp pixels and mosaic tiles); at or below 100%
+  // smoothing stays on.
+  @Test(arguments: [1.25, 2.0, 8.0])
+  func interpolationIsNearestNeighbourAboveActualSize(zoom: Double) {
+    #expect(CanvasView.interpolationQuality(forZoom: zoom) == .none)
+  }
+
+  @Test(arguments: [1.0, 0.5, 0.1])
+  func interpolationIsSmoothAtOrBelowActualSize(zoom: Double) {
+    #expect(CanvasView.interpolationQuality(forZoom: zoom) == .high)
+  }
+
   @Test func zoomClampsAndSteps() {
     let (editor, _) = makeEditor()
     let canvas = CanvasView(editor: editor)
