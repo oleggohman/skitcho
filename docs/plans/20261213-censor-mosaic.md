@@ -160,10 +160,10 @@
 - Modify: `Sources/SkitchoUI/Canvas/CanvasView.swift`
 - Modify: `Tests/SkitchoUITests/PixelateToolTests.swift`
 
-- [ ] update the bar tests (construction with `rows`, error message shown); moving the slider through the canvas updates `controller.rows` and redraws
-- [ ] change `PixelateBar` to `rows`/`onRows` with "Coarse"/"Fine" captions (Typography and BrandColor tokens) and the accessibility value
-- [ ] pass `rows` in `CanvasView.syncPixelateBar`
-- [ ] run the tests; they must pass before Task 7
+- [x] update the bar tests (construction with `rows`, error message shown); moving the slider through the canvas updates `controller.rows` and redraws
+- [x] change `PixelateBar` to `rows`/`onRows` with "Coarse"/"Fine" captions (Typography and BrandColor tokens) and the accessibility value
+- [x] pass `rows` in `CanvasView.syncPixelateBar`
+- [x] run the tests; they must pass before Task 7
 
 ### Task 7: Crisp canvas scaling above 100%
 

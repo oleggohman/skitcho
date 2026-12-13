@@ -1,13 +1,15 @@
 import SkitchoCore
 import SwiftUI
 
-/// The pixelate options: block-size slider plus Apply/Cancel, driven by a `PixelateToolController`.
+/// The pixelate options: a Coarse-to-Fine tile-rows slider plus Apply/Cancel, driven by a
+/// `PixelateToolController`.
 struct PixelateBar: View {
-  let blockSize: Int
+  /// Tile rows across the region's shorter side (`MosaicPattern.rowsRange`).
+  let rows: Int
   let canApply: Bool
   /// Failure of the last Apply, shown under the bar.
   var errorMessage: String? = nil
-  let onBlockSize: (Int) -> Void
+  let onRows: (Int) -> Void
   let onApply: () -> Void
   let onCancel: () -> Void
 
@@ -30,21 +32,23 @@ struct PixelateBar: View {
   private var bar: some View {
     ApplyCancelBar(canApply: canApply, onApply: onApply, onCancel: onCancel) {
       HStack(spacing: Spacing.xs) {
-        Text("Block size")
-          .font(Typography.caption.font())
-          .foregroundStyle(BrandColor.darkBlue.color)
+        caption("Coarse")
         Slider(
-          value: Binding(get: { Double(blockSize) }, set: { onBlockSize(Int($0.rounded())) }),
+          value: Binding(get: { Double(rows) }, set: { onRows(Int($0.rounded())) }),
           in: Self.range
         )
         .frame(width: 140)
-        .accessibilityLabel("Block size")
-        .accessibilityValue("\(blockSize) pixels")
-        Text("\(blockSize) px")
-          .font(Typography.caption.font())
-          .foregroundStyle(BrandColor.mediumGray.color)
-          .frame(width: 44, alignment: .trailing)
+        .accessibilityLabel("Mosaic tiles")
+        .accessibilityValue("\(rows) rows")
+        caption("Fine")
       }
     }
+  }
+
+  private func caption(_ title: String) -> some View {
+    Text(title)
+      .font(Typography.caption.font())
+      .foregroundStyle(BrandColor.mediumGray.color)
+      .accessibilityHidden(true)
   }
 }

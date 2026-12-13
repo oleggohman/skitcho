@@ -368,10 +368,10 @@ public final class CanvasView: NSView {
       return
     }
     let bar = PixelateBar(
-      blockSize: controller.rows,  // the bar is renamed to rows in Task 6
+      rows: controller.rows,
       canApply: true,
       errorMessage: controller.errorMessage,
-      onBlockSize: { [weak controller] in controller?.rows = $0 },
+      onRows: { [weak controller] in controller?.rows = $0 },
       onApply: { [weak controller] in controller?.apply() },
       onCancel: { [weak controller] in controller?.cancel() })
     if let hosting = pixelateBar {

@@ -353,11 +353,43 @@ import struct SkitchoCore.Document
   }
 
   @Test func pixelateBarShowsTheApplyError() {
-    let plain = PixelateBar(blockSize: 8, canApply: true, onBlockSize: { _ in }, onApply: {}, onCancel: {})
+    let plain = PixelateBar(rows: 8, canApply: true, onRows: { _ in }, onApply: {}, onCancel: {})
     let failed = PixelateBar(
-      blockSize: 8, canApply: true, errorMessage: "Could not pixelate", onBlockSize: { _ in }, onApply: {},
+      rows: 8, canApply: true, errorMessage: "Could not pixelate", onRows: { _ in }, onApply: {},
       onCancel: {})
+    #expect(plain.rows == 8)
     #expect(NSHostingView(rootView: failed).fittingSize.height > NSHostingView(rootView: plain).fittingSize.height)
+  }
+
+  @Test func pixelateBarForwardsRowChanges() {
+    var received: [Int] = []
+    let bar = PixelateBar(rows: 9, canApply: true, onRows: { received.append($0) }, onApply: {}, onCancel: {})
+    bar.onRows(15)
+    #expect(received == [15])
+    #expect(NSHostingView(rootView: bar).fittingSize.width > 0)
+  }
+
+  @Test func movingTheSliderThroughTheCanvasUpdatesRowsAndRedraws() throws {
+    let (editor, _) = makeEditor()
+    let canvas = CanvasView(editor: editor)
+    canvas.frame = CGRect(x: 0, y: 0, width: 600, height: 400)
+    let tool = try #require(canvas.activeController as? PixelateToolController)
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))  // 20 px short side: 3 px tiles, then 2 px
+    let hosting = try #require(canvas.pixelateBar)
+    #expect(hosting.rootView.rows == MosaicPattern.defaultRows)
+    let tilesBefore = tool.previewTiles.count
+    // Count redraw requests on top of the canvas's own hook (a window-less view keeps no needsDisplay flag).
+    var redraws = 0
+    let canvasRedraw = tool.needsDisplay
+    tool.needsDisplay = {
+      redraws += 1
+      canvasRedraw?()
+    }
+    hosting.rootView.onRows(MosaicPattern.rowsRange.upperBound)
+    #expect(tool.rows == MosaicPattern.rowsRange.upperBound)
+    #expect(canvas.pixelateBar?.rootView.rows == MosaicPattern.rowsRange.upperBound)
+    #expect(redraws == 1)
+    #expect(tool.previewTiles.count > tilesBefore)
   }
 
   @Test func leavingTheToolDiscardsThePendingRegion() throws {
