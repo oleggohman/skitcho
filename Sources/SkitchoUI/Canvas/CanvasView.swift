@@ -568,6 +568,14 @@ public final class CanvasView: NSView {
     window?.makeFirstResponder(self)
   }
 
+  /// Applies a finished, unapplied pixelate region as one "Pixelate" undo step, so an output that reads
+  /// `editor.document` afterwards shows the mosaic the canvas shows. A no-op without one (also mid-drag).
+  /// Throws when the region could not be applied; the output must not proceed then.
+  public func commitPendingRegion() throws {
+    guard let controller = pixelateController, controller.hasPendingRegion, !controller.apply() else { return }
+    throw PendingRegionError(message: controller.errorMessage ?? "Could not pixelate the selected area.")
+  }
+
   /// The document to save: like `editor.document`, but with a running text edit's live string in place.
   public var savableDocument: Document { textController?.documentCommittingEdit ?? editor.document }
 

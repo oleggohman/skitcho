@@ -37,6 +37,8 @@ public final class CanvasHandle {
   public func zoomToFit() { canvas?.zoomToFit() }
   @discardableResult
   public func attachLabel(to id: UUID) -> Bool { canvas?.attachLabel(to: id) ?? false }
+  /// Applies a pending pixelate region before an explicit output (see `CanvasView.commitPendingRegion`).
+  public func commitPendingRegion() throws { try canvas?.commitPendingRegion() }
 }
 
 /// Hosts the scrollable `CanvasView` inside SwiftUI.
@@ -84,10 +86,9 @@ public struct EditorWindowView: View {
     _handle = State(initialValue: handle)
     let commands = EditorCommandModel(editor: document.editor, handle: handle)
     _commands = State(initialValue: commands)
-    let editor = document.editor
     _dragOut = State(
       initialValue: DragOutSource(
-        document: { editor.document },
+        document: { try commands.outputDocument() },
         documentName: { [weak handle] in handle?.canvas?.window?.title }))
     let saver = SaveCoordinator(editor: document.editor, handle: handle)
     _saver = State(initialValue: saver)

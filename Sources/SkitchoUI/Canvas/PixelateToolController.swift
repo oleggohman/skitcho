@@ -3,10 +3,19 @@ import CoreGraphics
 import Foundation
 import SkitchoCore
 
+/// A pending pixelate region could not be applied before an output, so the output was stopped: writing the
+/// document without the mosaic the canvas shows would expose what it covers.
+public struct PendingRegionError: Error, LocalizedError, Equatable {
+  public let message: String
+  public var errorDescription: String? { message }
+}
+
 /// The P tool: drag a region (shown with dashed "ants") and see the grey censor mosaic live, pick the number of
 /// tile rows, then Apply (Return) or Cancel (Esc). Nothing touches the document until Apply, which runs
 /// `EditorModel.pixelate` once (one "Pixelate" undo step) with exactly the tiles the preview showed.
 /// A new drag replaces the pending region (and draws a new seed); switching tools discards it.
+/// The preview looks like the result, so an explicit output (Save, Copy Image, Export, drag-out) applies a
+/// pending region first (`CanvasView.commitPendingRegion`).
 @MainActor
 public final class PixelateToolController: ToolController {
   public static let supportedTools: [Tool] = [.pixelate]

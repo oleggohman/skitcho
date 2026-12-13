@@ -122,21 +122,21 @@ private final class LockedBox<T>: @unchecked Sendable {
     #expect(DragOutSource.fileName(forDocumentName: ".hidden") == "Skitcho.png")
   }
 
-  @Test func promiseProviderCarriesPngTypeAndFileName() {
+  @Test func promiseProviderCarriesPngTypeAndFileName() throws {
     let editor = EditorModel(document: Document.blank(size: CGSize(width: 40, height: 30)), undoManager: nil)
     let source = DragOutSource(document: { editor.document }, documentName: { "Notes.skitcho" })
-    let provider = source.makeProvider()
+    let provider = try source.makeProvider()
     #expect(provider.fileType == "public.png")
     #expect(source.filePromiseProvider(provider, fileNameForType: "public.png") == "Notes.png")
   }
 
   /// AppKit may call the name and queue callbacks off the main thread; they must not trap there, and the name
   /// is the one taken when the drag started.
-  @Test func promiseCallbacksWorkOffTheMainThread() async {
+  @Test func promiseCallbacksWorkOffTheMainThread() async throws {
     var name = "Before.skitcho"
     let source = DragOutSource(
       document: { Document.blank(size: CGSize(width: 4, height: 3)) }, documentName: { name })
-    nonisolated(unsafe) let provider = source.makeProvider()
+    nonisolated(unsafe) let provider = try source.makeProvider()
     name = "Renamed.skitcho"
     let (fileName, hasQueue, onMain) = await withCheckedContinuation { continuation in
       DispatchQueue.global().async {
@@ -156,7 +156,7 @@ private final class LockedBox<T>: @unchecked Sendable {
   @Test func promiseWriterProducesDecodablePng() throws {
     let editor = EditorModel(document: Document.blank(size: CGSize(width: 40, height: 30)), undoManager: nil)
     let source = DragOutSource(document: { editor.document }, documentName: { nil })
-    let provider = source.makeProvider()
+    let provider = try source.makeProvider()
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("skitcho-drag-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }

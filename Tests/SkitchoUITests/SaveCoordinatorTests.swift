@@ -17,13 +17,19 @@ private final class RecordingDocument: NSDocument {
   var savedTo: [(url: URL, type: String, operation: NSDocument.SaveOperationType)] = []
   /// Reported by `save(to:ofType:for:)` instead of succeeding, when set.
   var saveError: Error?
+  /// Runs when the coordinator hands a save to the document, before it is recorded.
+  var onSave: (() -> Void)?
 
-  override func save(_ sender: Any?) { saveCalls += 1 }
+  override func save(_ sender: Any?) {
+    onSave?()
+    saveCalls += 1
+  }
   override func saveAs(_ sender: Any?) { saveAsCalls += 1 }
   override func save(
     to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
     completionHandler: @escaping (Error?) -> Void
   ) {
+    onSave?()
     savedTo.append((url, typeName, saveOperation))
     completionHandler(saveError)
   }
@@ -477,5 +483,137 @@ private final class RecordingDocument: NSDocument {
     let fresh = directory.appendingPathComponent("fresh.jpg")
     try SaveCoordinator.coordinatedReplace(Data([7]), fresh, nsDocument)
     #expect(try Data(contentsOf: fresh) == Data([7]))
+  }
+
+  // MARK: Pending pixelate region
+
+  /// The pixel (x, y) from the top-left of a decoded image file.
+  private func pixel(of data: Data, _ x: Int, _ y: Int) throws -> [UInt8] {
+    let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    return pixel(try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)), x, y)
+  }
+
+  private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> [UInt8] {
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    bytes.withUnsafeMutableBytes { buffer in
+      let context = CGContext(
+        data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    let i = (y * image.width + x) * 4
+    return Array(bytes[i..<i + 4])
+  }
+
+  /// A mosaic tile (the three channels agree, JPEG noise allowed), not the red test image.
+  private func isGrey(_ pixel: [UInt8]) -> Bool {
+    abs(Int(pixel[0]) - Int(pixel[1])) < 24 && abs(Int(pixel[1]) - Int(pixel[2])) < 24 && pixel[1] > 60
+  }
+
+  /// An editor on the pixelate tool whose canvas (attached to the returned handle) has a finished, unapplied
+  /// region over the whole image.
+  private func editorWithPendingRegion() throws -> (EditorModel, CanvasHandle, PixelateToolController) {
+    let editor = makeEditor()
+    editor.currentTool = .pixelate
+    let handle = CanvasHandle()
+    let (_, canvas) = CanvasView.makeScrollView(editor: editor)
+    handle.attach(canvas)
+    let tool = try #require(canvas.activeController as? PixelateToolController)
+    tool.mouseDown(at: .zero, modifiers: [])
+    tool.mouseDragged(to: CGPoint(x: 120, y: 80), modifiers: [])
+    tool.mouseUp(at: CGPoint(x: 120, y: 80), modifiers: [])
+    #expect(tool.hasPendingRegion)
+    return (editor, handle, tool)
+  }
+
+  private func grouped(_ editor: EditorModel, _ body: () -> Void) {
+    editor.undoManager?.beginUndoGrouping()
+    body()
+    editor.undoManager?.endUndoGrouping()
+  }
+
+  @Test func savingAJPEGAppliesAPendingPixelateRegionFirst() throws {
+    let url = try writeFile("photo.jpg", blackJPEG())
+    let nsDocument = document(type: .jpeg, url: url)
+    let (editor, handle, tool) = try editorWithPendingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument)
+
+    grouped(editor) { coordinator.save() }
+
+    #expect(isGrey(try pixel(of: Data(contentsOf: url), 60, 40)))
+    #expect(!tool.hasPendingRegion)
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+    editor.undoManager?.undo()
+    #expect(editor.undoManager?.canUndo == false)
+    #expect(!isGrey(pixel(editor.document.baseImage, 60, 40)))
+  }
+
+  @Test func saveAsJPEGAppliesAPendingPixelateRegionOnlyWhenTheFileIsWritten() throws {
+    let nsDocument = document(type: .png, url: nil)
+    let log = PanelLog()
+    let (editor, handle, tool) = try editorWithPendingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument, log: log)
+
+    // Cancelling the panel leaves the region pending.
+    coordinator.saveAs()
+    #expect(tool.hasPendingRegion)
+    #expect(editor.undoManager?.canUndo == false)
+
+    let url = directory.appendingPathComponent("censored.jpg")
+    log.choice = SavePanelChoice(url: url, format: .jpeg)
+    grouped(editor) { coordinator.saveAs() }
+    #expect(isGrey(try pixel(of: Data(contentsOf: url), 60, 40)))
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+  }
+
+  @Test func savingASkitchoFileAppliesAPendingPixelateRegionBeforeTheDocumentSaves() throws {
+    let nsDocument = document(type: .skitchoDocument, url: directory.appendingPathComponent("edit.skitcho"))
+    let (editor, handle, _) = try editorWithPendingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument)
+    var greyAtSave: [Bool] = []
+    nsDocument.onSave = { greyAtSave.append(self.isGrey(self.pixel(editor.document.baseImage, 60, 40))) }
+
+    grouped(editor) { coordinator.save() }
+    #expect(nsDocument.saveCalls == 1)
+    #expect(greyAtSave == [true])
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+  }
+
+  @Test func saveAsSkitchoAppliesAPendingPixelateRegionBeforeTheDocumentSaves() throws {
+    let nsDocument = document(type: .png, url: nil)
+    let log = PanelLog()
+    log.choice = SavePanelChoice(url: directory.appendingPathComponent("edit.skitcho"), format: .skitcho)
+    let (editor, handle, _) = try editorWithPendingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument, log: log)
+    var greyAtSave: [Bool] = []
+    nsDocument.onSave = { greyAtSave.append(self.isGrey(self.pixel(editor.document.baseImage, 60, 40))) }
+
+    grouped(editor) { coordinator.saveAs() }
+    #expect(nsDocument.savedTo.count == 1)
+    #expect(greyAtSave == [true])
+  }
+
+  @Test func savingDuringAPixelateDragOrWithoutARegionAppliesNothing() throws {
+    let url = try writeFile("photo.jpg", blackJPEG())
+    let nsDocument = document(type: .jpeg, url: url)
+    let editor = makeEditor()
+    editor.currentTool = .pixelate
+    let handle = CanvasHandle()
+    let (_, canvas) = CanvasView.makeScrollView(editor: editor)
+    handle.attach(canvas)
+    let tool = try #require(canvas.activeController as? PixelateToolController)
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument)
+    let before = editor.document.baseImage
+
+    coordinator.save()  // no region
+    tool.mouseDown(at: .zero, modifiers: [])
+    tool.mouseDragged(to: CGPoint(x: 120, y: 80), modifiers: [])
+    coordinator.save()  // mid-drag
+
+    #expect(tool.isDragging)
+    #expect(editor.document.baseImage === before)
+    #expect(editor.undoManager?.canUndo == false)
+    #expect(!isGrey(try pixel(of: Data(contentsOf: url), 60, 40)))
   }
 }

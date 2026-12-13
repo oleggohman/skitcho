@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import SkitchoCore
 import SwiftUI
 import Testing
@@ -334,6 +335,107 @@ import struct SkitchoCore.Document
     #expect(pixel(previewImage, 15, 10) == pixel(plain, 15, 10))
     let red = pixel(previewImage, 15, 10)
     #expect(red[0] > 200 && red[1] < 140 && red[2] < 140 && red[3] == 255)  // annotation red, not a grey tile
+  }
+
+  // MARK: Output paths
+
+  /// A mosaic tile, not the gradient (whose blue is 7).
+  private func isGrey(_ pixel: [UInt8]) -> Bool {
+    pixel[0] == pixel[1] && pixel[1] == pixel[2] && pixel[2] >= MosaicPattern.grayRange.lowerBound
+  }
+
+  private func decoded(_ data: Data) throws -> CGImage {
+    let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    return try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+  }
+
+  /// The menu commands of a canvas on the pixelate tool, writing to a private pasteboard.
+  private func makeCommands() throws -> (
+    editor: EditorModel, model: EditorCommandModel, tool: PixelateToolController, pasteboard: NSPasteboard
+  ) {
+    let (editor, _) = makeEditor()
+    let handle = CanvasHandle()
+    let (_, canvas) = CanvasView.makeScrollView(editor: editor)
+    handle.attach(canvas)
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("skitcho-test-\(UUID().uuidString)"))
+    let model = EditorCommandModel(editor: editor, handle: handle, bridge: PasteboardBridge(pasteboard: pasteboard))
+    let tool = try #require(canvas.activeController as? PixelateToolController)
+    return (editor, model, tool, pasteboard)
+  }
+
+  private func grouped<T>(_ editor: EditorModel, _ body: () throws -> T) rethrows -> T {
+    editor.undoManager?.beginUndoGrouping()
+    defer { editor.undoManager?.endUndoGrouping() }
+    return try body()
+  }
+
+  @Test func copyImageAppliesAPendingRegionFirst() throws {
+    let (editor, model, tool, pasteboard) = try makeCommands()
+    defer { pasteboard.releaseGlobally() }
+    let original = editor.document.baseImage
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))
+    #expect(tool.hasPendingRegion)
+
+    #expect(grouped(editor) { model.perform(.copyImage) })
+
+    let png = try #require(pasteboard.data(forType: .png))
+    #expect(isGrey(pixel(try decoded(png), 20, 10)))
+    #expect(!tool.hasPendingRegion)
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+    editor.undoManager?.undo()
+    #expect(editor.undoManager?.canUndo == false)
+    #expect(pixel(editor.document.baseImage, 20, 10) == pixel(original, 20, 10))
+  }
+
+  @Test func exportDocumentHasAPendingRegionApplied() throws {
+    let (editor, model, tool, pasteboard) = try makeCommands()
+    defer { pasteboard.releaseGlobally() }
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))
+
+    // `outputDocument` is what the Export As panel reads when it writes the file.
+    let document = try grouped(editor) { try model.outputDocument() }
+
+    let png = try Exporter.data(document, format: .png, scale: 1)
+    #expect(isGrey(pixel(try decoded(png), 20, 10)))
+    #expect(!tool.hasPendingRegion)
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+    editor.undoManager?.undo()
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
+  @Test func dragOutPromiseCarriesAPendingRegionApplied() throws {
+    let (editor, model, tool, pasteboard) = try makeCommands()
+    defer { pasteboard.releaseGlobally() }
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))
+    // Wired like the window's drag handle.
+    let source = DragOutSource(document: { try model.outputDocument() }, documentName: { nil })
+
+    let provider = try grouped(editor) { try source.makeProvider() }
+
+    let promise = try #require(provider.userInfo as? DragOutSource.Promise)
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("skitcho-drag-\(UUID().uuidString).png")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try DragOutSource.write(promise.document, to: url)
+    #expect(isGrey(pixel(try decoded(try Data(contentsOf: url)), 20, 10)))
+    #expect(!tool.hasPendingRegion)
+    #expect(editor.undoManager?.undoActionName == "Pixelate")
+  }
+
+  @Test func copyImageDuringADragOrWithoutARegionAppliesNothing() throws {
+    let (editor, model, tool, pasteboard) = try makeCommands()
+    defer { pasteboard.releaseGlobally() }
+    let original = editor.document.baseImage
+
+    #expect(model.perform(.copyImage))  // no region
+    tool.mouseDown(at: CGPoint(x: 0, y: 0), modifiers: [])
+    tool.mouseDragged(to: CGPoint(x: 40, y: 20), modifiers: [])
+    #expect(model.perform(.copyImage))  // mid-drag
+
+    #expect(tool.isDragging)
+    #expect(editor.document.baseImage === original)
+    #expect(editor.undoManager?.canUndo == false)
+    let png = try #require(pasteboard.data(forType: .png))
+    #expect(!isGrey(pixel(try decoded(png), 20, 10)))
   }
 
   // MARK: Canvas integration

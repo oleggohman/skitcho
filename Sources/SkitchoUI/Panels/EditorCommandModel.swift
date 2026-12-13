@@ -2,6 +2,8 @@ import AppKit
 import SkitchoCore
 import SwiftUI
 
+import struct SkitchoCore.Document
+
 /// The menu commands that act on the key window's editor. The app's `Commands` read `isEnabled` and call
 /// `perform`, so enablement and behaviour live here (testable) while the menu layout stays in the app target.
 @MainActor @Observable
@@ -110,7 +112,7 @@ public final class EditorCommandModel {
     case .flipVertical: attempt { try editor.flip(axis: .vertical) }
     case .expandCanvas: expandCanvas(.right)
     case .copyImage:
-      return attempt { try bridge.writeImage(try DocumentRenderer.flatten(editor.document, scale: 1)) }
+      return attempt { try bridge.writeImage(try DocumentRenderer.flatten(try outputDocument(), scale: 1)) }
     case .exportAs:
       if let presentExport { presentExport() } else { showExport() }
     case .zoomIn: handle.zoomIn()
@@ -128,12 +130,18 @@ public final class EditorCommandModel {
     resizeModel = model
   }
 
+  /// The document a flattened output (Copy Image, Export As, drag-out) writes: a pending pixelate region is
+  /// applied first, because its preview already looks like the result. Throws when that fails.
+  public func outputDocument() throws -> Document {
+    try handle.commitPendingRegion()
+    return editor.document
+  }
+
   /// Runs the Export As… save panel as a sheet on the canvas window.
   private func showExport() {
-    let editor = editor
     let window = handle.canvas?.window
     ExportPresenter.present(
-      document: { editor.document },
+      document: { [self] in try outputDocument() },
       suggestedName: DragOutSource.fileName(forDocumentName: window?.title),
       window: window,
       onError: { [weak self] in self?.errorMessage = $0 })

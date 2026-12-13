@@ -71,6 +71,7 @@ public final class SaveCoordinator {
   public func save() {
     guard let nsDocument = resolveDocument(window()) else { return }
     if Self.isSkitchoFile(nsDocument) {
+      guard commitPendingRegion() else { return }
       nsDocument.save(nil)
     } else if let target = jpegTarget ?? openedJPEGURL(of: nsDocument) {
       writeJPEG(to: target, for: nsDocument, retarget: false, markSaved: true)
@@ -155,6 +156,7 @@ public final class SaveCoordinator {
     // The editable format goes through the document system, which uses the nonisolated snapshot/fileWrapper.
     // The JPEG target is dropped only once the document really is a `.skitcho` file: after a failed save, ⌘S
     // must keep writing the JPEG chosen earlier, not fall back to the opened file.
+    guard commitPendingRegion() else { return }
     nsDocument.save(to: url, ofType: UTType.skitchoDocument.identifier, for: .saveAsOperation) {
       [weak self] error in
       guard let error else {
@@ -166,6 +168,19 @@ public final class SaveCoordinator {
     }
   }
 
+  /// Applies a pending pixelate region before an explicit save of the editable file, on the main actor (the
+  /// change reaches the nonisolated snapshot through the editor's usual publish). False, with the error
+  /// reported, when it could not be applied: the save must not run then.
+  private func commitPendingRegion() -> Bool {
+    do {
+      try handle.commitPendingRegion()
+      return true
+    } catch {
+      onError?(error.localizedDescription)
+      return false
+    }
+  }
+
   // MARK: JPEG write
 
   /// Flattens the document and replaces `target`. A failure is reported and leaves the document dirty.
@@ -173,6 +188,8 @@ public final class SaveCoordinator {
     // The live text string must be part of the file.
     handle.canvas?.commitTextEdit()
     do {
+      // So must the mosaic of a pending pixelate region, which the canvas already shows.
+      try handle.commitPendingRegion()
       let data = try SaveFormat.jpegData(for: editor.document)
       try writer(data, Self.resolvingFinalSymlinks(target), nsDocument)
     } catch {

@@ -11,7 +11,7 @@ import struct SkitchoCore.Document
 public final class DragOutSource: NSObject, NSFilePromiseProviderDelegate {
   public nonisolated static let fallbackName = "Skitcho"
 
-  private let document: () -> Document
+  private let document: () throws -> Document
   private let documentName: () -> String?
   /// AppKit may ask for the queue off the main thread, so it is nonisolated and immutable.
   private nonisolated let queue: OperationQueue = {
@@ -26,7 +26,7 @@ public final class DragOutSource: NSObject, NSFilePromiseProviderDelegate {
     let fileName: String
   }
 
-  public init(document: @escaping () -> Document, documentName: @escaping () -> String?) {
+  public init(document: @escaping () throws -> Document, documentName: @escaping () -> String?) {
     self.document = document
     self.documentName = documentName
   }
@@ -41,10 +41,11 @@ public final class DragOutSource: NSObject, NSFilePromiseProviderDelegate {
   }
 
   /// A provider that carries a snapshot of the document and its file name, taken now. The delegate callbacks
-  /// may run off the main thread, so they read only this snapshot.
-  public func makeProvider() -> NSFilePromiseProvider {
+  /// may run off the main thread, so they read only this snapshot. Throws when the document cannot be
+  /// produced (a pending pixelate region that could not be applied); no drag must start then.
+  public func makeProvider() throws -> NSFilePromiseProvider {
     let provider = NSFilePromiseProvider(fileType: UTType.png.identifier, delegate: self)
-    provider.userInfo = Promise(document: document(), fileName: Self.fileName(forDocumentName: documentName()))
+    provider.userInfo = Promise(document: try document(), fileName: Self.fileName(forDocumentName: documentName()))
     return provider
   }
 
@@ -119,8 +120,8 @@ final class DragOutHandleView: NSView, NSDraggingSource {
   override func mouseDown(with event: NSEvent) {}
 
   override func mouseDragged(with event: NSEvent) {
-    guard let source else { return }
-    let item = NSDraggingItem(pasteboardWriter: source.makeProvider())
+    guard let source, let provider = try? source.makeProvider() else { return }
+    let item = NSDraggingItem(pasteboardWriter: provider)
     let preview = NSImage(systemSymbolName: "photo", accessibilityDescription: nil) ?? NSImage()
     item.setDraggingFrame(NSRect(x: 0, y: 0, width: 32, height: 32), contents: preview)
     beginDraggingSession(with: [item], event: event, source: self)

@@ -120,7 +120,7 @@ public enum ExportPresenter {
   /// Presents the panel as a sheet on `window` (or modally without one) and writes the file on confirm.
   /// `onError` receives a failure message.
   public static func present(
-    document: @escaping () -> Document, suggestedName: String, window: NSWindow?,
+    document: @escaping () throws -> Document, suggestedName: String, window: NSWindow?,
     model: ExportAccessoryModel = ExportAccessoryModel(), onError: @escaping (String) -> Void
   ) {
     let panel = NSSavePanel()
@@ -143,7 +143,7 @@ public enum ExportPresenter {
       model.onKindChange = nil
       guard response == .OK, let url = panel.url else { return }
       do {
-        let data = try Exporter.data(document(), format: model.format, scale: model.scale)
+        let data = try Exporter.data(try document(), format: model.format, scale: model.scale)
         try data.write(to: url, options: .atomic)
       } catch {
         onError("Export failed: \(error.localizedDescription)")
