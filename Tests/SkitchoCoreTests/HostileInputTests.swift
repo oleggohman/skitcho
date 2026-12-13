@@ -98,6 +98,12 @@ private func editedPackage(_ edit: (inout [String: Any]) -> Void) throws -> File
     #expect(try PackageCodec.document(from: wrapper).imageOrigin == CGPoint(x: 3, y: 0))
     let whole = try editedPackage { $0["imageOriginX"] = -7.0 }
     #expect(try PackageCodec.document(from: whole).imageOrigin == CGPoint(x: -7, y: 0))
+    // A half rounds away from zero, on both sides.
+    let halves = try editedPackage {
+      $0["imageOriginX"] = -0.5
+      $0["imageOriginY"] = 0.5
+    }
+    #expect(try PackageCodec.document(from: halves).imageOrigin == CGPoint(x: -1, y: 1))
   }
 
   /// The drawability check itself (unreachable through JSON for non-finite values) rejects them.
