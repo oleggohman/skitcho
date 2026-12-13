@@ -65,7 +65,7 @@ public final class PixelateToolController: ToolController {
   public func apply() -> Bool {
     guard !isDragging, let rect = clippedRegion else { return false }
     do {
-      try editor.pixelate(rect: rect, blockSize: blockSize)
+      try editor.pixelate(rect: rect, tileSize: blockSize, seed: 0)  // interim until rows/seed (Task 5)
     } catch {
       errorMessage = "Could not pixelate: \(error.localizedDescription)"
       stateDidChange?()

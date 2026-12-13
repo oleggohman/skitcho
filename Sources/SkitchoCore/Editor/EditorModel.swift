@@ -369,8 +369,10 @@ public final class EditorModel {
     try performImageOp("Resize Image") { try ImageOps.resize($0, scale: scale) }
   }
 
-  public func pixelate(rect: CGRect, blockSize: Int) throws {
-    try performImageOp("Pixelate") { try ImageOps.pixelate($0, rect: rect, tileSize: blockSize, seed: 0) }
+  /// Covers `rect` with the grey censor mosaic of `tileSize` tiles shaded from `seed` (see `MosaicPattern`),
+  /// as one "Pixelate" undo step.
+  public func pixelate(rect: CGRect, tileSize: Int, seed: UInt64) throws {
+    try performImageOp("Pixelate") { try ImageOps.pixelate($0, rect: rect, tileSize: tileSize, seed: seed) }
   }
 
   public func rotate90(clockwise: Bool) throws {

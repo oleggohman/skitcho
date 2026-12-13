@@ -208,7 +208,7 @@ import Testing
     let cases: [(String, () throws -> Void)] = [
       ("Crop Image", { try editor.crop(to: CGRect(x: 0, y: 0, width: 100, height: 50)) }),
       ("Resize Image", { try editor.resize(scale: 0.5) }),
-      ("Pixelate", { try editor.pixelate(rect: CGRect(x: 0, y: 0, width: 40, height: 40), blockSize: 8) }),
+      ("Pixelate", { try editor.pixelate(rect: CGRect(x: 0, y: 0, width: 40, height: 40), tileSize: 8, seed: 1) }),
       ("Rotate", { try editor.rotate90(clockwise: true) }),
       ("Flip", { try editor.flip(axis: .horizontal) }),
       ("Expand Canvas", { try editor.expandCanvas(edge: .right, amount: 20) }),
@@ -225,6 +225,35 @@ import Testing
       manager.undo()
     }
     #expect(editor.document == original)
+  }
+
+  @Test func pixelateIsOneUndoStepAndRedoReappliesIdenticalPixels() throws {
+    let (editor, manager) = makeEditor()
+    let before = editor.document
+    let region = CGRect(x: 10, y: 10, width: 40, height: 30)
+    try step(manager) { try editor.pixelate(rect: region, tileSize: 8, seed: 42) }
+    let applied = editor.document
+    #expect(manager.undoActionName == "Pixelate")
+    #expect(applied != before)
+    // The editor writes exactly the pattern of the same tile size and seed.
+    let expected = try ImageOps.pixelate(before, rect: region, tileSize: 8, seed: 42)
+    #expect(samePixels(applied.baseImage, expected.baseImage))
+    manager.undo()
+    #expect(editor.document == before)
+    #expect(!manager.canUndo)
+    manager.redo()
+    #expect(editor.document == applied)
+    #expect(samePixels(editor.document.baseImage, expected.baseImage))
+  }
+
+  private func samePixels(_ a: CGImage, _ b: CGImage) -> Bool {
+    guard a.width == b.width, a.height == b.height else { return false }
+    let left = PixelReader(a)
+    let right = PixelReader(b)
+    for y in 0..<a.height {
+      for x in 0..<a.width where left.pixel(x, y) != right.pixel(x, y) { return false }
+    }
+    return true
   }
 
   @Test func cropKeepsElementsAndSelection() throws {
@@ -248,7 +277,7 @@ import Testing
       try editor.resize(scale: 1000)
     }
     #expect(throws: ImageOpError.invalidArgument) {
-      try editor.pixelate(rect: CGRect(x: 0, y: 0, width: 10, height: 10), blockSize: 0)
+      try editor.pixelate(rect: CGRect(x: 0, y: 0, width: 10, height: 10), tileSize: 0, seed: 1)
     }
     #expect(editor.document == before)
     #expect(!manager.canUndo)

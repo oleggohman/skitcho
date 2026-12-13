@@ -124,9 +124,9 @@
 - Modify: `Sources/SkitchoCore/Editor/EditorModel.swift`
 - Modify: `Tests/SkitchoCoreTests/EditorCommandTests.swift`
 
-- [ ] update the tests: "Pixelate" is still one undo step with that name (undo restores, redo reapplies identical pixels); invalid `tileSize` throws and registers nothing
-- [ ] change `pixelate(rect:tileSize:seed:)`
-- [ ] run the tests; they must pass before Task 4
+- [x] update the tests: "Pixelate" is still one undo step with that name (undo restores, redo reapplies identical pixels); invalid `tileSize` throws and registers nothing
+- [x] change `pixelate(rect:tileSize:seed:)`
+- [x] run the tests; they must pass before Task 4
 
 ### Task 4: DocumentRenderer afterBase hook and ToolController underlay
 
