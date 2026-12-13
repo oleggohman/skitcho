@@ -65,6 +65,17 @@ Document space is top-left origin, y-down, in image pixels. The single flip to C
 cleared only by the manual zoom methods (`zoomIn`, `zoomOut`, `actualSize`, pinch `magnify`) and set only by
 `zoomToFit`. Do not clear it anywhere else.
 
+### Pixelate mosaic
+
+- The pixelate preview and Apply share `MosaicPattern`: `PixelateToolController.previewTiles` and
+  `ImageOps.pixelate` fill the same tile rects with the same greys, so the preview equals the result. The seed is
+  drawn once per drag (mouse-down) and kept while the rows slider changes; Apply passes the same seed and tile size.
+- The preview is drawn through `ToolController.underlay`, which `CanvasView` runs in `DocumentRenderer.draw`'s
+  `afterBase` hook (after the base image, before the elements), so annotations stay on top. `flatten` does not
+  use `afterBase`; only the applied bitmap reaches export.
+- `CanvasView.interpolationQuality(forZoom:)`: nearest neighbour (`.none`) above 100% so pixels and tiles stay
+  square; 100% and below keep `.high`. Export (`DocumentRenderer.flatten`) always uses `.high`.
+
 ### Esc routing
 
 `CanvasView.handleKey` lets the active tool controller handle Esc first (cancel the drag, crop, pixelate, ...),

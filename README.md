@@ -76,7 +76,7 @@ It should print `Signature and comment signature verified`. The same key is in
 | Text | Typed in place; outlined or plain, with an adjustable wrap width |
 | Marker, Highlighter | Freehand strokes, smoothed into clean curves |
 | Stamp | Approve, reject, question, attention or perfect, with an optional pointer tail and label |
-| Pixelate | Hides a region, for example a name or a password |
+| Pixelate | Covers a region, for example a name or a password, with a grey mosaic of tiles. A slider sets the tiles from Coarse to Fine, and you see the result live before you apply it |
 
 - Every annotation has its own color (ten presets or a custom color) and one of five sizes.
 - Annotations stay objects until you save a JPEG: select, move, resize, nudge, reorder, copy and paste them.

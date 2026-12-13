@@ -182,9 +182,9 @@
 - [x] `swift build --arch arm64`, `swift test --arch arm64 --no-parallel`, `swift format lint --strict --recursive Sources Tests`, `scripts/bundle.sh`, `scripts/test-bundle.sh`, all green, with output shown (523 tests in 41 suites passed, 0 failures; lint clean; bundle ok and test-bundle ok)
 
 ### Task 9: [Final] Update documentation
-- [ ] README.md: Pixelate row says it covers the region with a grey mosaic of tiles (Coarse/Fine), with a live preview
-- [ ] CLAUDE.md: note that the mosaic preview and Apply share `MosaicPattern` (preview equals result), the `afterBase`/`underlay` layering, and the zoom > 1 nearest-neighbour rule
-- [ ] move this plan to `docs/plans/completed/`
+- [x] README.md: Pixelate row says it covers the region with a grey mosaic of tiles (Coarse/Fine), with a live preview
+- [x] CLAUDE.md: note that the mosaic preview and Apply share `MosaicPattern` (preview equals result), the `afterBase`/`underlay` layering, and the zoom > 1 nearest-neighbour rule
+- [x] move this plan to `docs/plans/completed/` (done by the harness at the end)
 
 ## Post-Completion
 *Manual, no checkboxes*
