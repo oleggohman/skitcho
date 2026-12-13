@@ -23,12 +23,17 @@ public enum DocumentRenderer {
   ///   - scale: output pixels per document unit (1 or 2 for export, the zoom for on-screen drawing).
   ///   - excluding: element IDs to skip (the one being edited in place, for example).
   ///   - shadows: draws a soft drop shadow under shapes and arrows.
+  ///   - afterBase: called right after the base image, before the elements, with the context in document space
+  ///     (top-left origin, y-down, 1 unit = 1 image pixel). Live previews that end up in the bitmap (the
+  ///     pixelate mosaic) draw here, so annotations stay on top as they will after the change is applied. Its
+  ///     graphics state is saved and restored around the call.
   public static func draw(
     _ document: Document,
     in context: CGContext,
     scale: Double = 1,
     excluding: Set<UUID> = [],
-    shadows: Bool = true
+    shadows: Bool = true,
+    afterBase: ((CGContext) -> Void)? = nil
   ) {
     context.saveGState()
     defer { context.restoreGState() }
@@ -41,6 +46,12 @@ public enum DocumentRenderer {
     context.fill(CGRect(origin: .zero, size: document.canvasSize))
 
     drawBase(document, in: context)
+
+    if let afterBase {
+      context.saveGState()
+      afterBase(context)
+      context.restoreGState()
+    }
 
     for element in document.elements where !excluding.contains(element.id) {
       draw(element, in: context, scale: scale, shadows: shadows)

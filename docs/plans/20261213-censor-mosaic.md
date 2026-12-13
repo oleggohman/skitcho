@@ -136,9 +136,9 @@
 - Modify: `Sources/SkitchoUI/Canvas/CanvasView.swift`
 - Modify: `Tests/SkitchoCoreTests/RendererShapeTests.swift`
 
-- [ ] write tests: `afterBase` paints above the base image and below elements (a red fill in the hook, a rect element on top: the element's pixels are the element colour, the pixels next to it are red); `nil` renders exactly as before
-- [ ] add `afterBase` to `DocumentRenderer.draw`; add `underlay(in:zoom:)` with a default no-op; have `CanvasView.draw` pass the active controller's underlay
-- [ ] run the tests; they must pass before Task 5
+- [x] write tests: `afterBase` paints above the base image and below elements (a red fill in the hook, a rect element on top: the element's pixels are the element colour, the pixels next to it are red); `nil` renders exactly as before
+- [x] add `afterBase` to `DocumentRenderer.draw`; add `underlay(in:zoom:)` with a default no-op; have `CanvasView.draw` pass the active controller's underlay
+- [x] run the tests; they must pass before Task 5
 
 ### Task 5: PixelateToolController with rows, seed and live preview
 

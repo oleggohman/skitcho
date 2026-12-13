@@ -198,6 +198,67 @@ func makeContext(width: Int, height: Int) -> CGContext {
     expectColor(output.pixel(50, 70), .white)
   }
 
+  @Test func afterBasePaintsAboveTheBaseAndBelowElements() throws {
+    let rect = Element(
+      kind: .rect(CGRect(x: 20, y: 20, width: 60, height: 40), rounded: false), style: testStyle(.blue))
+    let context = makeContext(width: 100, height: 80)
+    var hookContextIsDocumentSpace = false
+    DocumentRenderer.draw(document(elements: [rect]), in: context, shadows: false) { hook in
+      // Document space: y-down, so the top-left rect (0, 0, 10, 10) maps to the top rows of the bitmap.
+      hookContextIsDocumentSpace = hook.ctm.d < 0
+      hook.setFillColor(AnnotationColor.red.cgColor)
+      hook.fill(CGRect(x: 0, y: 0, width: 100, height: 80))
+    }
+    let output = PixelReader(context.makeImage()!)
+    #expect(hookContextIsDocumentSpace)
+    expectColor(output.pixel(50, 20), .blue)  // the element's stroke sits on top of the hook
+    expectColor(output.pixel(50, 40), .red)  // inside the rect: the hook covers the base image
+    expectColor(output.pixel(50, 10), .red)  // next to the element
+    expectColor(output.pixel(5, 5), .red)
+  }
+
+  @Test func afterBaseFillsDocumentSpaceTopLeft() throws {
+    let context = makeContext(width: 100, height: 80)
+    DocumentRenderer.draw(document(), in: context, shadows: false) { hook in
+      hook.setFillColor(AnnotationColor.red.cgColor)
+      hook.fill(CGRect(x: 0, y: 0, width: 10, height: 10))
+    }
+    let output = PixelReader(context.makeImage()!)
+    expectColor(output.pixel(5, 5), .red)
+    expectColor(output.pixel(5, 75), .white)
+  }
+
+  @Test func afterBaseStateDoesNotLeakIntoElements() throws {
+    let rect = Element(
+      kind: .rect(CGRect(x: 20, y: 20, width: 60, height: 40), rounded: false), style: testStyle(.blue))
+    let context = makeContext(width: 100, height: 80)
+    DocumentRenderer.draw(document(elements: [rect]), in: context, shadows: false) { hook in
+      hook.setAlpha(0)
+      hook.clip(to: CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+    expectColor(PixelReader(context.makeImage()!).pixel(50, 20), .blue)
+  }
+
+  @Test func nilAfterBaseRendersExactlyAsBefore() throws {
+    let rect = Element(
+      kind: .rect(CGRect(x: 20, y: 20, width: 60, height: 40), rounded: false), style: testStyle(.red))
+    let doc = document(elements: [rect, outlinedArrow()])
+    let plain = makeContext(width: 200, height: 160)
+    DocumentRenderer.draw(doc, in: plain, scale: 2)
+    let withNil = makeContext(width: 200, height: 160)
+    DocumentRenderer.draw(doc, in: withNil, scale: 2, afterBase: nil)
+    let a = PixelReader(plain.makeImage()!)
+    let b = PixelReader(withNil.makeImage()!)
+    for y in 0..<160 {
+      for x in 0..<200 {
+        let p = a.pixel(x, y)
+        let q = b.pixel(x, y)
+        #expect(p == q, "pixel (\(x), \(y))")
+        if p != q { return }
+      }
+    }
+  }
+
   @Test func highlighterKeepsDarkContentDark() throws {
     let base = makeBitmap(width: 100, height: 80, fill: .black)
     let mark = Element(

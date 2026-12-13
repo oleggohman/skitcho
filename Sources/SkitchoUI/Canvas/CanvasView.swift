@@ -463,7 +463,12 @@ public final class CanvasView: NSView {
     context.clip(to: canvasRect)
     context.translateBy(x: canvasRect.minX, y: canvasRect.maxY)
     context.scaleBy(x: 1, y: -1)
-    DocumentRenderer.draw(editor.document, in: context, scale: zoom, shadows: true)
+    // The active tool's live preview goes under the elements (afterBase is called in document space).
+    let controller = activeController
+    let zoom = zoom
+    DocumentRenderer.draw(editor.document, in: context, scale: zoom, shadows: true) { documentContext in
+      controller.underlay(in: documentContext, zoom: zoom)
+    }
     context.restoreGState()
 
     // Overlay in document space (y-down, flipped view context as is).

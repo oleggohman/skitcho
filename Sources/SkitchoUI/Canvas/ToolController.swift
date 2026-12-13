@@ -49,9 +49,15 @@ public protocol ToolController: AnyObject {
   /// Draws transient UI (selection handles, marquee, previews). `context` is in document space (y-down,
   /// 1 unit = 1 image pixel); `zoom` converts view points to document units (`points / zoom`).
   func overlay(in context: CGContext, zoom: Double)
+  /// Draws a live preview between the base image and the elements (passed to `DocumentRenderer.draw` as
+  /// `afterBase`), so annotations stay visible on top of it. `context` is in document space, like `overlay`.
+  /// Defaults to drawing nothing.
+  func underlay(in context: CGContext, zoom: Double)
 }
 
 extension ToolController {
+  public func underlay(in context: CGContext, zoom: Double) {}
+
   public func mouseDown(at point: CGPoint, modifiers: ToolModifiers, clickCount: Int) {
     mouseDown(at: point, modifiers: modifiers)
   }
