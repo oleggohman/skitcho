@@ -35,46 +35,33 @@ public enum ImageOps {
 
   // MARK: Pixelate
 
-  /// Replaces `rect` (document space, clipped to the base image) with block averages of `blockSize` pixels.
-  /// Blocks are aligned to the clipped rect's top-left corner; edge blocks average only their own pixels.
-  /// Elements are untouched: annotations stay crisp on top of the pixelated bitmap.
-  public static func pixelate(_ document: Document, rect: CGRect, blockSize: Int) throws -> Document {
-    guard blockSize >= 1 else { throw ImageOpError.invalidArgument }
+  /// Covers `rect` (document space, clipped to the base image) with the grey censor mosaic: opaque tiles of
+  /// `tileSize` pixels from `MosaicPattern`, anchored at the clipped rect's top-left corner (edge tiles are
+  /// clipped). Nothing of the original survives in the region, transparency included. Elements are untouched:
+  /// annotations stay crisp on top of the mosaic.
+  public static func pixelate(_ document: Document, rect: CGRect, tileSize: Int, seed: UInt64) throws -> Document {
+    guard tileSize >= 1 else { throw ImageOpError.invalidArgument }
     let image = document.baseImage
     let local = rect.offsetBy(dx: -document.imageOrigin.x, dy: -document.imageOrigin.y)
     let region = try pixelRegion(of: local, within: image.width, image.height)
-    // A block larger than the region averages the same pixels; clamping keeps `blockY + block` from overflowing.
-    let block = min(blockSize, max(region.width, region.height))
 
     let context = try makeContext(width: image.width, height: image.height)
     context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
     guard let data = context.data?.assumingMemoryBound(to: UInt8.self) else { throw ImageOpError.renderFailed }
     let stride = context.bytesPerRow
 
-    var blockY = region.minY
-    while blockY < region.maxY {
-      let blockMaxY = min(blockY + block, region.maxY)
-      var blockX = region.minX
-      while blockX < region.maxX {
-        let blockMaxX = min(blockX + block, region.maxX)
-        let count = (blockMaxX - blockX) * (blockMaxY - blockY)
-        var sums = [Int](repeating: 0, count: 4)
-        for y in blockY..<blockMaxY {
-          for x in blockX..<blockMaxX {
-            let i = y * stride + x * 4
-            for channel in 0..<4 { sums[channel] += Int(data[i + channel]) }
-          }
+    let bounds = CGRect(
+      x: region.minX, y: region.minY, width: region.maxX - region.minX, height: region.maxY - region.minY)
+    for tile in MosaicPattern.tiles(in: bounds, tileSize: tileSize, seed: seed) {
+      for y in Int(tile.rect.minY)..<Int(tile.rect.maxY) {
+        for x in Int(tile.rect.minX)..<Int(tile.rect.maxX) {
+          let i = y * stride + x * 4
+          data[i] = tile.gray
+          data[i + 1] = tile.gray
+          data[i + 2] = tile.gray
+          data[i + 3] = 255
         }
-        let averages = sums.map { UInt8(($0 + count / 2) / count) }
-        for y in blockY..<blockMaxY {
-          for x in blockX..<blockMaxX {
-            let i = y * stride + x * 4
-            for channel in 0..<4 { data[i + channel] = averages[channel] }
-          }
-        }
-        blockX = blockMaxX
       }
-      blockY = blockMaxY
     }
     guard let result = context.makeImage() else { throw ImageOpError.renderFailed }
     var copy = document

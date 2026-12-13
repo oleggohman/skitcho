@@ -118,9 +118,10 @@ import struct SkitchoCore.Document
     manager.endUndoGrouping()
 
     let result = editor.document.baseImage
-    // The 2x2 block at the origin averages x 0 and 6 (3), y 0 and 10 (5); rounding is exact here.
-    #expect(pixel(result, 0, 0) == [3, 5, 7, 255])
-    #expect(pixel(result, 1, 1) == [3, 5, 7, 255])
+    // The 2x2 tile at the origin is one opaque grey (interim: Task 5 rewrites this around the seed).
+    let gray = MosaicPattern.gray(seed: 0, column: 0, row: 0)
+    #expect(pixel(result, 0, 0) == [gray, gray, gray, 255])
+    #expect(pixel(result, 1, 1) == [gray, gray, gray, 255])
     #expect(pixel(result, 5, 5) == pixel(original, 5, 5))  // outside the region
     #expect(tool.region == nil)
     #expect(manager.undoActionName == "Pixelate")

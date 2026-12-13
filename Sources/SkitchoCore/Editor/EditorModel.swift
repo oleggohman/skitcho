@@ -370,7 +370,7 @@ public final class EditorModel {
   }
 
   public func pixelate(rect: CGRect, blockSize: Int) throws {
-    try performImageOp("Pixelate") { try ImageOps.pixelate($0, rect: rect, blockSize: blockSize) }
+    try performImageOp("Pixelate") { try ImageOps.pixelate($0, rect: rect, tileSize: blockSize, seed: 0) }
   }
 
   public func rotate90(clockwise: Bool) throws {

@@ -112,11 +112,11 @@
 - Modify: `Tests/SkitchoCoreTests/ImageOpsTests.swift`
 - Modify: `Tests/SkitchoCoreTests/HostileInputTests.swift`
 
-- [ ] rewrite the pixelate tests first: every pixel inside each tile equals `(g,g,g,255)` from `MosaicPattern.tiles`; pixels outside the region unchanged; region clipped to the image; transparent source becomes opaque; `imageOrigin` offset honoured; elements untouched
-- [ ] write a test: an unclipped rect partly outside the image gives the same pixels as the pre-clipped rect
-- [ ] keep and adapt the error tests: `.invalidRect` (empty or outside), `.invalidArgument` (`tileSize` 0); hostile: `tileSize: Int.max` gives a single tile without overflow
-- [ ] replace the block-average body with the tile fill (`pixelate(_:rect:tileSize:seed:)`) and update the doc comment
-- [ ] run the tests; they must pass before Task 3
+- [x] rewrite the pixelate tests first: every pixel inside each tile equals `(g,g,g,255)` from `MosaicPattern.tiles`; pixels outside the region unchanged; region clipped to the image; transparent source becomes opaque; `imageOrigin` offset honoured; elements untouched
+- [x] write a test: an unclipped rect partly outside the image gives the same pixels as the pre-clipped rect
+- [x] keep and adapt the error tests: `.invalidRect` (empty or outside), `.invalidArgument` (`tileSize` 0); hostile: `tileSize: Int.max` gives a single tile without overflow
+- [x] replace the block-average body with the tile fill (`pixelate(_:rect:tileSize:seed:)`) and update the doc comment
+- [x] run the tests; they must pass before Task 3
 
 ### Task 3: EditorModel API
 

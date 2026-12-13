@@ -52,54 +52,73 @@ private func samePixels(_ a: CGImage, _ b: CGImage) -> Bool {
 @Suite struct ImageOpsTests {
   // MARK: pixelate
 
-  @Test func pixelateAveragesTwoPixelBlocksExactly() throws {
-    let result = try ImageOps.pixelate(gradientDocument(), rect: CGRect(x: 0, y: 0, width: 4, height: 4), blockSize: 2)
-    let pixels = PixelReader(result.baseImage)
-    // Block (0,0) covers x 0..1, y 0..1: red avg of 0,10 = 5, green avg of 0,10 = 5.
-    for (x, y) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-      let p = pixels.pixel(x, y)
-      #expect(p.r == 5 && p.g == 5 && p.b == 7 && p.a == 255)
+  /// Asserts every pixel inside each tile of `tiles` (offset by `origin`) is the tile's opaque grey.
+  private func expectTiles(
+    _ tiles: [MosaicPattern.Tile], in image: CGImage, origin: CGPoint = .zero,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let pixels = PixelReader(image)
+    for tile in tiles {
+      for y in Int(tile.rect.minY - origin.y)..<Int(tile.rect.maxY - origin.y) {
+        for x in Int(tile.rect.minX - origin.x)..<Int(tile.rect.maxX - origin.x) {
+          let p = pixels.pixel(x, y)
+          #expect(
+            p.r == tile.gray && p.g == tile.gray && p.b == tile.gray && p.a == 255, "pixel (\(x), \(y))",
+            sourceLocation: sourceLocation)
+        }
+      }
     }
-    // Block (1,1) covers x 2..3, y 2..3: red avg of 20,30 = 25, green 25.
-    let p = pixels.pixel(3, 3)
-    #expect(p.r == 25 && p.g == 25)
-    // Block (1,0): red avg 25, green avg 5.
-    let q = pixels.pixel(2, 1)
-    #expect(q.r == 25 && q.g == 5)
+  }
+
+  @Test func pixelateFillsEveryTileWithItsGrey() throws {
+    let rect = CGRect(x: 0, y: 0, width: 12, height: 10)
+    let result = try ImageOps.pixelate(gradientDocument(width: 12, height: 10), rect: rect, tileSize: 4, seed: 7)
+    let tiles = MosaicPattern.tiles(in: rect, tileSize: 4, seed: 7)
+    #expect(tiles.count == 9)
+    expectTiles(tiles, in: result.baseImage)
   }
 
   @Test func pixelateOnlyChangesTheRegionAndClips() throws {
+    let document = gradientDocument(width: 8, height: 8)
     let result = try ImageOps.pixelate(
-      gradientDocument(), rect: CGRect(x: 2, y: 2, width: 100, height: 100), blockSize: 2)
-    let pixels = PixelReader(result.baseImage)
-    #expect(pixels.pixel(0, 0).r == 0 && pixels.pixel(1, 3).g == 30)
-    #expect(pixels.pixel(2, 2).r == 25 && pixels.pixel(3, 3).g == 25)
-    #expect(result.elements.isEmpty && result.canvasSize == CGSize(width: 4, height: 4))
+      document, rect: CGRect(x: 2, y: 2, width: 100, height: 100), tileSize: 3, seed: 1)
+    let before = PixelReader(document.baseImage)
+    let after = PixelReader(result.baseImage)
+    for y in 0..<8 {
+      for x in 0..<8 where x < 2 || y < 2 { #expect(after.pixel(x, y) == before.pixel(x, y)) }
+    }
+    let clipped = CGRect(x: 2, y: 2, width: 6, height: 6)
+    expectTiles(MosaicPattern.tiles(in: clipped, tileSize: 3, seed: 1), in: result.baseImage)
+    #expect(result.elements.isEmpty && result.canvasSize == CGSize(width: 8, height: 8))
   }
 
-  @Test func pixelateEdgeBlocksAverageTheirOwnPixels() throws {
-    // 3 wide with block 2: the last column is a block of its own.
-    let result = try ImageOps.pixelate(
-      gradientDocument(width: 3, height: 1), rect: CGRect(x: 0, y: 0, width: 3, height: 1), blockSize: 2)
-    let pixels = PixelReader(result.baseImage)
-    #expect(pixels.pixel(0, 0).r == 5 && pixels.pixel(1, 0).r == 5)
-    #expect(pixels.pixel(2, 0).r == 20)
+  @Test func pixelateOfAnUnclippedRectMatchesThePreClippedRect() throws {
+    let document = gradientDocument(width: 8, height: 8)
+    let loose = try ImageOps.pixelate(
+      document, rect: CGRect(x: -3, y: 2, width: 20, height: 4), tileSize: 3, seed: 5)
+    // The grid is anchored at the clipped top-left, so clipping first changes nothing.
+    let clipped = try ImageOps.pixelate(
+      document, rect: CGRect(x: 0, y: 2, width: 8, height: 4), tileSize: 3, seed: 5)
+    #expect(samePixels(loose.baseImage, clipped.baseImage))
   }
 
-  @Test func pixelateBlockSizeOneIsIdentityOnPixels() throws {
-    let document = gradientDocument()
-    let result = try ImageOps.pixelate(document, rect: CGRect(x: 0, y: 0, width: 4, height: 4), blockSize: 1)
-    #expect(samePixels(result.baseImage, document.baseImage))
+  @Test func pixelateMakesTransparentPixelsOpaque() throws {
+    let document = Document(baseImage: makeContext(width: 6, height: 6).makeImage()!)
+    let rect = CGRect(x: 0, y: 0, width: 6, height: 6)
+    let result = try ImageOps.pixelate(document, rect: rect, tileSize: 3, seed: 2)
+    expectTiles(MosaicPattern.tiles(in: rect, tileSize: 3, seed: 2), in: result.baseImage)
   }
 
   @Test func pixelateRespectsImageOrigin() throws {
-    var document = gradientDocument()
-    document.canvasSize = CGSize(width: 8, height: 4)
+    var document = gradientDocument(width: 6, height: 4)
+    document.canvasSize = CGSize(width: 10, height: 4)
     document.imageOrigin = CGPoint(x: 4, y: 0)
-    // Document x 4..5 maps to image x 0..1.
-    let result = try ImageOps.pixelate(document, rect: CGRect(x: 4, y: 0, width: 2, height: 2), blockSize: 2)
+    // Document x 4..7 maps to image x 0..3.
+    let rect = CGRect(x: 4, y: 0, width: 4, height: 2)
+    let result = try ImageOps.pixelate(document, rect: rect, tileSize: 2, seed: 9)
+    expectTiles(MosaicPattern.tiles(in: rect, tileSize: 2, seed: 9), in: result.baseImage, origin: document.imageOrigin)
     let pixels = PixelReader(result.baseImage)
-    #expect(pixels.pixel(0, 0).r == 5 && pixels.pixel(2, 0).r == 20)
+    #expect(pixels.pixel(4, 0).r == 40 && pixels.pixel(0, 2).g == 20)
   }
 
   // MARK: crop
@@ -355,14 +374,14 @@ private func samePixels(_ a: CGImage, _ b: CGImage) -> Bool {
     ]
     for rect in bad {
       #expect(throws: ImageOpError.invalidRect) { try ImageOps.crop(document, rect: rect) }
-      #expect(throws: ImageOpError.invalidRect) { try ImageOps.pixelate(document, rect: rect, blockSize: 2) }
+      #expect(throws: ImageOpError.invalidRect) { try ImageOps.pixelate(document, rect: rect, tileSize: 2, seed: 0) }
     }
   }
 
   @Test func invalidArgumentsAreRejected() throws {
     let document = gradientDocument()
     let full = CGRect(x: 0, y: 0, width: 4, height: 4)
-    #expect(throws: ImageOpError.invalidArgument) { try ImageOps.pixelate(document, rect: full, blockSize: 0) }
+    #expect(throws: ImageOpError.invalidArgument) { try ImageOps.pixelate(document, rect: full, tileSize: 0, seed: 0) }
     #expect(throws: ImageOpError.invalidArgument) { try ImageOps.resize(document, scale: 0) }
     #expect(throws: ImageOpError.invalidArgument) { try ImageOps.resize(document, scale: -1) }
     #expect(throws: ImageOpError.invalidArgument) { try ImageOps.resize(document, scale: Double.nan) }

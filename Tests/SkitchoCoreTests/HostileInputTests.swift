@@ -191,14 +191,18 @@ private func editedPackage(_ edit: (inout [String: Any]) -> Void) throws -> File
     }
   }
 
-  @Test func hugePixelateBlockAveragesTheWholeRegion() throws {
+  @Test func hugePixelateTileIsOneTileWithoutOverflow() throws {
     let document = Document(baseImage: makeBitmap(width: 4, height: 4, fill: .blue, topLeft: .red))
     let rect = CGRect(x: 0, y: 0, width: 4, height: 4)
-    let huge = try ImageOps.pixelate(document, rect: rect, blockSize: Int.max)
-    let exact = try ImageOps.pixelate(document, rect: rect, blockSize: 4)
+    let huge = try ImageOps.pixelate(document, rect: rect, tileSize: Int.max, seed: 3)
+    let exact = try ImageOps.pixelate(document, rect: rect, tileSize: 4, seed: 3)
+    let gray = MosaicPattern.gray(seed: 3, column: 0, row: 0)
     let (a, b) = (PixelReader(huge.baseImage), PixelReader(exact.baseImage))
     for y in 0..<4 {
-      for x in 0..<4 { #expect(a.pixel(x, y) == b.pixel(x, y)) }
+      for x in 0..<4 {
+        #expect(a.pixel(x, y) == b.pixel(x, y))
+        #expect(a.pixel(x, y).r == gray && a.pixel(x, y).a == 255)
+      }
     }
   }
 
