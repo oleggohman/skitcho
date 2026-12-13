@@ -176,10 +176,10 @@
 - [x] run the tests; they must pass before Task 8
 
 ### Task 8: Verify acceptance criteria
-- [ ] the live preview shows grey tiles while dragging and while moving the slider; Apply matches the preview pixel for pixel (test from Task 5)
-- [ ] about 9 rows by default on the shorter side; Coarse to Fine changes the tile count
-- [ ] original content fully hidden (opaque tiles); one "Pixelate" undo step
-- [ ] `swift build --arch arm64`, `swift test --arch arm64 --no-parallel`, `swift format lint --strict --recursive Sources Tests`, `scripts/bundle.sh`, `scripts/test-bundle.sh`, all green, with output shown
+- [x] the live preview shows grey tiles while dragging and while moving the slider; Apply matches the preview pixel for pixel (test from Task 5) (verified by automated tests: previewDrawingEqualsTheAppliedResultAndKeepsAnnotationsOnTop, applyMatchesThePreviewWithAnImageOrigin, livePreviewIsInDocumentDuringDrag, movingTheSliderThroughTheCanvasUpdatesRowsAndRedraws; the visual look stays a manual Post-Completion check)
+- [x] about 9 rows by default on the shorter side; Coarse to Fine changes the tile count (rowsDefaultToNineAndAreClampedToTheRange, tileSizeDividesShortSideByRows, tileSizeClampsRows, rowsChangeNotifiesAndRedraws)
+- [x] original content fully hidden (opaque tiles); one "Pixelate" undo step (pixelateFillsEveryTileWithItsGrey, pixelateMakesTransparentPixelsOpaque, applyWritesThePreviewTilesAsOneUndoStep, pixelateIsOneUndoStepAndRedoReappliesIdenticalPixels)
+- [x] `swift build --arch arm64`, `swift test --arch arm64 --no-parallel`, `swift format lint --strict --recursive Sources Tests`, `scripts/bundle.sh`, `scripts/test-bundle.sh`, all green, with output shown (523 tests in 41 suites passed, 0 failures; lint clean; bundle ok and test-bundle ok)
 
 ### Task 9: [Final] Update documentation
 - [ ] README.md: Pixelate row says it covers the region with a grey mosaic of tiles (Coarse/Fine), with a live preview
