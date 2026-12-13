@@ -94,40 +94,139 @@ import struct SkitchoCore.Document
     #expect(!tool.apply())
   }
 
-  @Test func blockSizeIsClampedToTheSliderRange() {
+  @Test func rowsDefaultToNineAndAreClampedToTheRange() {
     let (editor, _) = makeEditor()
     let tool = PixelateToolController(editor: editor, zoom: { 1 })
-    tool.blockSize = 1000
-    #expect(tool.blockSize == PixelateToolController.blockSizeRange.upperBound)
-    tool.blockSize = -3
-    #expect(tool.blockSize == PixelateToolController.blockSizeRange.lowerBound)
+    #expect(tool.rows == 9)
+    #expect(tool.rows == MosaicPattern.defaultRows)
+    tool.rows = 1000
+    #expect(tool.rows == MosaicPattern.rowsRange.upperBound)
+    tool.rows = -3
+    #expect(tool.rows == MosaicPattern.rowsRange.lowerBound)
+  }
+
+  @Test func rowsChangeNotifiesAndRedraws() {
+    let (editor, _) = makeEditor()
+    let tool = PixelateToolController(editor: editor, zoom: { 1 })
+    var changes = 0
+    var redraws = 0
+    tool.stateDidChange = { changes += 1 }
+    tool.needsDisplay = { redraws += 1 }
+    tool.rows = 12
+    #expect(changes == 1 && redraws == 1)
+    tool.rows = 12  // unchanged: no notification
+    #expect(changes == 1 && redraws == 1)
+  }
+
+  // MARK: Seed and preview tiles
+
+  /// A seed source that returns the given values in order.
+  private func seeds(_ values: [UInt64]) -> () -> UInt64 {
+    var remaining = values
+    return { remaining.isEmpty ? 0 : remaining.removeFirst() }
+  }
+
+  @Test func eachDragDrawsANewSeedAndRowsKeepIt() {
+    let (editor, _) = makeEditor()
+    let tool = PixelateToolController(editor: editor, zoom: { 1 }, seedSource: seeds([11, 22, 33]))
+    drag(tool, from: CGPoint(x: 2, y: 2), to: CGPoint(x: 20, y: 18))
+    #expect(tool.seed == 11)
+    tool.rows = 5
+    #expect(tool.seed == 11)
+    drag(tool, from: CGPoint(x: 3, y: 3), to: CGPoint(x: 30, y: 18))
+    #expect(tool.seed == 22)
+  }
+
+  @Test func previewTilesFollowTheRegion() {
+    let (editor, _) = makeEditor()
+    let tool = PixelateToolController(editor: editor, zoom: { 1 }, seedSource: seeds([7]))
+    #expect(tool.previewTiles.isEmpty)
+    #expect(tool.tileSize == nil)
+
+    // While dragging the preview is already there.
+    tool.mouseDown(at: CGPoint(x: -10, y: 2), modifiers: [])
+    tool.mouseDragged(to: CGPoint(x: 30, y: 30), modifiers: [])
+    #expect(tool.isDragging)
+    // Clipped region: (0, 2, 30, 18); shorter side 18, 9 rows -> tile 2.
+    #expect(tool.clippedRegion == CGRect(x: 0, y: 2, width: 30, height: 18))
+    #expect(tool.tileSize == 2)
+    let tiles = tool.previewTiles
+    #expect(!tiles.isEmpty)
+    #expect(tiles == MosaicPattern.tiles(in: CGRect(x: 0, y: 2, width: 30, height: 18), tileSize: 2, seed: 7))
+    tool.mouseUp(at: CGPoint(x: 30, y: 30), modifiers: [])
+
+    tool.rows = 4  // 18 / 4 -> 5
+    #expect(tool.tileSize == 5)
+    #expect(tool.previewTiles.first?.rect == CGRect(x: 0, y: 2, width: 5, height: 5))
+
+    tool.cancel()
+    #expect(tool.previewTiles.isEmpty)
+    #expect(tool.tileSize == nil)
   }
 
   // MARK: Apply and cancel
 
-  @Test func applyPixelatesTheClippedRectAsOneUndoStep() throws {
+  /// Checks that every preview tile's centre in the current base image has the tile's grey.
+  private func expectResultMatches(
+    _ tiles: [MosaicPattern.Tile], in editor: EditorModel, sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    let image = editor.document.baseImage
+    let origin = editor.document.imageOrigin
+    for tile in tiles {
+      let x = Int(tile.rect.midX - origin.x)
+      let y = Int(tile.rect.midY - origin.y)
+      #expect(
+        pixel(image, x, y) == [tile.gray, tile.gray, tile.gray, 255], "tile \(tile.rect)",
+        sourceLocation: sourceLocation)
+    }
+  }
+
+  @Test func applyWritesThePreviewTilesAsOneUndoStep() throws {
     let (editor, manager) = makeEditor()
-    let tool = PixelateToolController(editor: editor, zoom: { 1 })
+    let tool = PixelateToolController(editor: editor, zoom: { 1 }, seedSource: seeds([42]))
     let original = editor.document.baseImage
-    tool.blockSize = 2
-    drag(tool, from: CGPoint(x: -10, y: -10), to: CGPoint(x: 4, y: 4))
-    #expect(tool.clippedRegion == CGRect(x: 0, y: 0, width: 4, height: 4))
+    drag(tool, from: CGPoint(x: -10, y: -10), to: CGPoint(x: 25, y: 12))
+    #expect(tool.clippedRegion == CGRect(x: 0, y: 0, width: 25, height: 12))
+    let tiles = tool.previewTiles
+    #expect(tiles.count > 1)
 
     manager.beginUndoGrouping()
     #expect(tool.apply())
     manager.endUndoGrouping()
 
-    let result = editor.document.baseImage
-    // The 2x2 tile at the origin is one opaque grey (interim: Task 5 rewrites this around the seed).
-    let gray = MosaicPattern.gray(seed: 0, column: 0, row: 0)
-    #expect(pixel(result, 0, 0) == [gray, gray, gray, 255])
-    #expect(pixel(result, 1, 1) == [gray, gray, gray, 255])
-    #expect(pixel(result, 5, 5) == pixel(original, 5, 5))  // outside the region
+    expectResultMatches(tiles, in: editor)
+    #expect(pixel(editor.document.baseImage, 30, 15) == pixel(original, 30, 15))  // outside the region
     #expect(tool.region == nil)
+    #expect(tool.previewTiles.isEmpty)
     #expect(manager.undoActionName == "Pixelate")
 
     manager.undo()
     #expect(pixel(editor.document.baseImage, 0, 0) == pixel(original, 0, 0))
+    #expect(!manager.canUndo)
+  }
+
+  @Test func applyMatchesThePreviewWithAnImageOrigin() throws {
+    let (editor, manager) = makeEditor()
+    manager.beginUndoGrouping()
+    try editor.expandCanvas(edge: .left, amount: 7)
+    try editor.expandCanvas(edge: .top, amount: 5)
+    manager.endUndoGrouping()
+    #expect(editor.document.imageOrigin == CGPoint(x: 7, y: 5))
+    manager.removeAllActions()
+
+    let tool = PixelateToolController(editor: editor, zoom: { 1 }, seedSource: seeds([99]))
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 30, y: 18))
+    // Clipped to the image, which starts at (7, 5).
+    #expect(tool.clippedRegion == CGRect(x: 7, y: 5, width: 23, height: 13))
+    let tiles = tool.previewTiles
+    #expect(tiles.first?.rect.origin == CGPoint(x: 7, y: 5))
+
+    manager.beginUndoGrouping()
+    #expect(tool.apply())
+    manager.endUndoGrouping()
+    expectResultMatches(tiles, in: editor)
+    #expect(manager.undoActionName == "Pixelate")
+    manager.undo()
     #expect(!manager.canUndo)
   }
 
@@ -171,19 +270,70 @@ import struct SkitchoCore.Document
     #expect(tool.region == CGRect(x: 20, y: 5, width: 10, height: 10))
   }
 
-  @Test func overlayPaintsTheRegion() throws {
+  private func makeBitmap(width: Int, height: Int) throws -> CGContext {
+    let context = try #require(
+      CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.interpolationQuality = .high
+    return context
+  }
+
+  @Test func overlayDrawsOnlyTheOutline() throws {
     let (editor, _) = makeEditor()
     let tool = PixelateToolController(editor: editor, zoom: { 1 })
     drag(tool, from: CGPoint(x: 5, y: 5), to: CGPoint(x: 30, y: 15))
-    let context = try #require(
-      CGContext(
-        data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    let context = try makeBitmap(width: 40, height: 20)
     tool.overlay(in: context, zoom: 1)
     let image = try #require(context.makeImage())
-    // The tinted fill covers the interior (y-up context, so any interior row works); outside stays clear.
-    #expect(pixel(image, 15, 10)[3] > 0)
+    // No tint inside, the outline on the border (y-up context: y = 5 in the context is row 14).
+    #expect(pixel(image, 15, 10)[3] == 0)
     #expect(pixel(image, 1, 1)[3] == 0)
+    #expect(pixel(image, 15, 14)[3] > 0)
+  }
+
+  @Test func underlayIsEmptyWithoutARegion() throws {
+    let (editor, _) = makeEditor()
+    let tool = PixelateToolController(editor: editor, zoom: { 1 })
+    let context = try makeBitmap(width: 40, height: 20)
+    tool.underlay(in: context, zoom: 1)
+    let image = try #require(context.makeImage())
+    #expect(pixel(image, 10, 10)[3] == 0)
+  }
+
+  @Test func previewDrawingEqualsTheAppliedResultAndKeepsAnnotationsOnTop() throws {
+    let (editor, manager) = makeEditor()
+    let arrow = Element(
+      kind: .arrow(start: CGPoint(x: 4, y: 10), end: CGPoint(x: 36, y: 10), doubleHeaded: false),
+      style: Style(color: .red, sizeStep: .default, strokeWidth: 4, fontSize: 24))
+    manager.beginUndoGrouping()
+    editor.add(arrow)
+    manager.endUndoGrouping()
+    let tool = PixelateToolController(editor: editor, zoom: { 1 }, seedSource: seeds([5]))
+    drag(tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))
+    let tiles = tool.previewTiles
+    #expect(tiles.count > 4)
+
+    let preview = try makeBitmap(width: 40, height: 20)
+    DocumentRenderer.draw(editor.document, in: preview, scale: 1, shadows: true) {
+      tool.underlay(in: $0, zoom: 1)
+    }
+    let previewImage = try #require(preview.makeImage())
+    let plain = try DocumentRenderer.flatten(editor.document)
+
+    manager.beginUndoGrouping()
+    #expect(tool.apply())
+    manager.endUndoGrouping()
+    let result = try DocumentRenderer.flatten(editor.document)
+    for tile in tiles {
+      let x = Int(tile.rect.midX)
+      let y = Int(tile.rect.midY)
+      #expect(pixel(previewImage, x, y) == pixel(result, x, y), "tile \(tile.rect)")
+    }
+    // The arrow's shaft stays on top of the preview, in its own colour.
+    #expect(pixel(previewImage, 15, 10) == pixel(plain, 15, 10))
+    let red = pixel(previewImage, 15, 10)
+    #expect(red[0] > 200 && red[1] < 140 && red[2] < 140 && red[3] == 255)  // annotation red, not a grey tile
   }
 
   // MARK: Canvas integration

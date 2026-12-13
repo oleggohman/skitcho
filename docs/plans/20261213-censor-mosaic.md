@@ -146,12 +146,12 @@
 - Modify: `Sources/SkitchoUI/Canvas/PixelateToolController.swift`
 - Modify: `Tests/SkitchoUITests/PixelateToolTests.swift`
 
-- [ ] write tests: `rows` is clamped to the range and defaults to 9; a new seed per drag (injected `seedSource` sequence); the seed is kept when `rows` changes; `previewTiles` is empty with no region and non-empty during a drag; `tileSize` follows the clipped region
-- [ ] write tests: after `apply()` the document pixel at each preview tile's centre equals that tile's gray (preview equals result), both on a plain document and on one with `imageOrigin != 0` (after `expandCanvas(.left)` and `expandCanvas(.top)`); one undo step; Esc and Return behaviour unchanged
-- [ ] write a drawing test: render `DocumentRenderer.draw(..., afterBase: { controller.underlay(in: $0, zoom: 1) })` into an sRGB RGBA8 context at scale 1, apply, flatten, and compare the pixels at the tile centres (preview drawing equals result); an arrow element inside the region keeps its colour in the preview render
-- [ ] implement `rows`, `seedSource`/`seed`, `tileSize`, `previewTiles`, and `apply` with the new API
-- [ ] implement `underlay` (tile fill, sRGB, no antialiasing) and the `previewTiles` cache; trim `overlay` to the dashed outline (no tint)
-- [ ] run the tests; they must pass before Task 6
+- [x] write tests: `rows` is clamped to the range and defaults to 9; a new seed per drag (injected `seedSource` sequence); the seed is kept when `rows` changes; `previewTiles` is empty with no region and non-empty during a drag; `tileSize` follows the clipped region
+- [x] write tests: after `apply()` the document pixel at each preview tile's centre equals that tile's gray (preview equals result), both on a plain document and on one with `imageOrigin != 0` (after `expandCanvas(.left)` and `expandCanvas(.top)`); one undo step; Esc and Return behaviour unchanged
+- [x] write a drawing test: render `DocumentRenderer.draw(..., afterBase: { controller.underlay(in: $0, zoom: 1) })` into an sRGB RGBA8 context at scale 1, apply, flatten, and compare the pixels at the tile centres (preview drawing equals result); an arrow element inside the region keeps its colour in the preview render
+- [x] implement `rows`, `seedSource`/`seed`, `tileSize`, `previewTiles`, and `apply` with the new API
+- [x] implement `underlay` (tile fill, sRGB, no antialiasing) and the `previewTiles` cache; trim `overlay` to the dashed outline (no tint)
+- [x] run the tests; they must pass before Task 6
 
 ### Task 6: PixelateBar Coarse/Fine slider and canvas wiring
 

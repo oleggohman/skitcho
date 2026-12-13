@@ -1,3 +1,4 @@
+import SkitchoCore
 import SwiftUI
 
 /// The pixelate options: block-size slider plus Apply/Cancel, driven by a `PixelateToolController`.
@@ -12,8 +13,8 @@ struct PixelateBar: View {
 
   private static let range =
     Double(
-      PixelateToolController.blockSizeRange.lowerBound)...Double(
-      PixelateToolController.blockSizeRange.upperBound)
+      MosaicPattern.rowsRange.lowerBound)...Double(
+      MosaicPattern.rowsRange.upperBound)
 
   var body: some View {
     VStack(alignment: .trailing, spacing: Spacing.xxs) {
