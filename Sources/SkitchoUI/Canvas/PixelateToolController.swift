@@ -51,6 +51,8 @@ public final class PixelateToolController: ToolController {
   public var needsDisplay: (() -> Void)?
   /// Called when the region, rows or error changed (the canvas updates the options bar).
   public var stateDidChange: (() -> Void)?
+  /// Writes the mosaic instead of `EditorModel.pixelate` when set (tests make Apply fail with it).
+  var pixelateOperation: ((_ rect: CGRect, _ tileSize: Int, _ seed: UInt64) throws -> Void)?
 
   public init(
     editor: EditorModel, zoom: @escaping () -> Double,
@@ -103,7 +105,11 @@ public final class PixelateToolController: ToolController {
   public func apply() -> Bool {
     guard !isDragging, let rect = clippedRegion, let tileSize else { return false }
     do {
-      try editor.pixelate(rect: rect, tileSize: tileSize, seed: seed)
+      if let pixelateOperation {
+        try pixelateOperation(rect, tileSize, seed)
+      } else {
+        try editor.pixelate(rect: rect, tileSize: tileSize, seed: seed)
+      }
     } catch {
       errorMessage = "Could not pixelate: \(error.localizedDescription)"
       stateDidChange?()

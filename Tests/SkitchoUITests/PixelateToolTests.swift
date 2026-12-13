@@ -421,6 +421,68 @@ import struct SkitchoCore.Document
     #expect(editor.undoManager?.undoActionName == "Pixelate")
   }
 
+  // MARK: Failed apply stops the output
+
+  private struct ApplyFailure: LocalizedError {
+    var errorDescription: String? { "no memory" }
+  }
+
+  /// `makeCommands` with a finished region over the whole image whose Apply fails.
+  private func makeCommandsWithFailingRegion() throws -> (
+    editor: EditorModel, model: EditorCommandModel, tool: PixelateToolController, pasteboard: NSPasteboard
+  ) {
+    let commands = try makeCommands()
+    commands.tool.pixelateOperation = { _, _, _ in throw ApplyFailure() }
+    drag(commands.tool, from: CGPoint(x: 0, y: 0), to: CGPoint(x: 40, y: 20))
+    #expect(commands.tool.hasPendingRegion)
+    return commands
+  }
+
+  @Test func copyImageCopiesNothingWhenThePendingRegionCannotBeApplied() throws {
+    let (editor, model, tool, pasteboard) = try makeCommandsWithFailingRegion()
+    defer { pasteboard.releaseGlobally() }
+    let original = editor.document.baseImage
+
+    #expect(!model.perform(.copyImage))
+
+    #expect(pasteboard.data(forType: .png) == nil)
+    #expect(pasteboard.pasteboardItems?.isEmpty ?? true)
+    #expect(model.errorMessage == "Could not pixelate: no memory")
+    #expect(tool.hasPendingRegion)
+    #expect(editor.document.baseImage === original)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
+  @Test func exportDocumentThrowsWhenThePendingRegionCannotBeApplied() throws {
+    let (editor, model, tool, pasteboard) = try makeCommandsWithFailingRegion()
+    defer { pasteboard.releaseGlobally() }
+    let original = editor.document.baseImage
+
+    #expect(throws: PendingRegionError(message: "Could not pixelate: no memory")) {
+      _ = try model.outputDocument()
+    }
+
+    #expect(tool.hasPendingRegion)
+    #expect(editor.document.baseImage === original)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
+  @Test func dragOutProvidesNothingWhenThePendingRegionCannotBeApplied() throws {
+    let (editor, model, tool, pasteboard) = try makeCommandsWithFailingRegion()
+    defer { pasteboard.releaseGlobally() }
+    let original = editor.document.baseImage
+    // Wired like the window's drag handle.
+    let source = DragOutSource(document: { try model.outputDocument() }, documentName: { nil })
+
+    #expect(throws: PendingRegionError(message: "Could not pixelate: no memory")) {
+      _ = try source.makeProvider()
+    }
+
+    #expect(tool.hasPendingRegion)
+    #expect(editor.document.baseImage === original)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
   @Test func copyImageDuringADragOrWithoutARegionAppliesNothing() throws {
     let (editor, model, tool, pasteboard) = try makeCommands()
     defer { pasteboard.releaseGlobally() }

@@ -594,6 +594,89 @@ private final class RecordingDocument: NSDocument {
     #expect(greyAtSave == [true])
   }
 
+  /// `editorWithPendingRegion` whose Apply fails, so no save may write the uncensored picture.
+  private func editorWithFailingRegion() throws -> (EditorModel, CanvasHandle, PixelateToolController) {
+    let (editor, handle, tool) = try editorWithPendingRegion()
+    tool.pixelateOperation = { _, _, _ in throw Failure() }
+    return (editor, handle, tool)
+  }
+
+  @Test func savingAJPEGWritesNothingWhenThePendingRegionCannotBeApplied() throws {
+    let black = try blackJPEG()
+    let url = try writeFile("photo.jpg", black)
+    let nsDocument = document(type: .jpeg, url: url)
+    let (editor, handle, tool) = try editorWithFailingRegion()
+    let before = editor.document.baseImage
+    var wrote = false
+    let coordinator = makeCoordinator(
+      editor, handle: handle, nsDocument: nsDocument, writer: { _, _, _ in wrote = true })
+    var messages: [String] = []
+    coordinator.onError = { messages.append($0) }
+
+    coordinator.save()
+
+    #expect(!wrote)
+    #expect(try Data(contentsOf: url) == black)
+    #expect(messages == ["Could not pixelate: disk is full"])
+    #expect(nsDocument.isDocumentEdited)
+    #expect(tool.hasPendingRegion)
+    #expect(editor.document.baseImage === before)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
+  @Test func saveAsJPEGWritesNothingWhenThePendingRegionCannotBeApplied() throws {
+    let nsDocument = document(type: .png, url: nil)
+    let log = PanelLog()
+    let url = directory.appendingPathComponent("censored.jpg")
+    log.choice = SavePanelChoice(url: url, format: .jpeg)
+    let (editor, handle, tool) = try editorWithFailingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument, log: log)
+    var messages: [String] = []
+    coordinator.onError = { messages.append($0) }
+
+    coordinator.saveAs()
+
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+    #expect(coordinator.jpegTarget == nil)
+    #expect(messages == ["Could not pixelate: disk is full"])
+    #expect(nsDocument.isDocumentEdited)
+    #expect(tool.hasPendingRegion)
+  }
+
+  @Test func savingASkitchoFileDoesNotSaveWhenThePendingRegionCannotBeApplied() throws {
+    let nsDocument = document(type: .skitchoDocument, url: directory.appendingPathComponent("edit.skitcho"))
+    let (editor, handle, tool) = try editorWithFailingRegion()
+    let before = editor.document.baseImage
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument)
+    var messages: [String] = []
+    coordinator.onError = { messages.append($0) }
+
+    coordinator.save()
+
+    #expect(nsDocument.saveCalls == 0)
+    #expect(messages == ["Could not pixelate: disk is full"])
+    #expect(tool.hasPendingRegion)
+    #expect(editor.document.baseImage === before)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
+  @Test func saveAsSkitchoDoesNotSaveWhenThePendingRegionCannotBeApplied() throws {
+    let nsDocument = document(type: .png, url: nil)
+    let log = PanelLog()
+    log.choice = SavePanelChoice(url: directory.appendingPathComponent("edit.skitcho"), format: .skitcho)
+    let (editor, handle, tool) = try editorWithFailingRegion()
+    let coordinator = makeCoordinator(editor, handle: handle, nsDocument: nsDocument, log: log)
+    var messages: [String] = []
+    coordinator.onError = { messages.append($0) }
+
+    coordinator.saveAs()
+
+    #expect(nsDocument.savedTo.isEmpty)
+    #expect(messages == ["Could not pixelate: disk is full"])
+    #expect(tool.hasPendingRegion)
+    #expect(editor.undoManager?.canUndo == false)
+  }
+
   @Test func savingDuringAPixelateDragOrWithoutARegionAppliesNothing() throws {
     let url = try writeFile("photo.jpg", blackJPEG())
     let nsDocument = document(type: .jpeg, url: url)
