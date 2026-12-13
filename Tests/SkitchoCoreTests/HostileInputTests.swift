@@ -88,6 +88,18 @@ private func editedPackage(_ edit: (inout [String: Any]) -> Void) throws -> File
     }
   }
 
+  /// The app only writes whole-pixel origins. A fractional one would put the bitmap between pixels, where the
+  /// pixelate preview (document space) and its result (image space) cover different pixels.
+  @Test func fractionalImageOriginIsRoundedToWholePixels() throws {
+    let wrapper = try editedPackage {
+      $0["imageOriginX"] = 2.5
+      $0["imageOriginY"] = -0.4
+    }
+    #expect(try PackageCodec.document(from: wrapper).imageOrigin == CGPoint(x: 3, y: 0))
+    let whole = try editedPackage { $0["imageOriginX"] = -7.0 }
+    #expect(try PackageCodec.document(from: whole).imageOrigin == CGPoint(x: -7, y: 0))
+  }
+
   /// The drawability check itself (unreachable through JSON for non-finite values) rejects them.
   @Test func drawabilityRejectsNonFiniteOriginAndBadCanvas() {
     func payload(width: Double = 4, height: Double = 4, x: Double = 0, y: Double = 0) -> PackageCodec.Payload {

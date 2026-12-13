@@ -68,8 +68,10 @@ public enum PackageCodec {
     }
     return Document(
       baseImage: image, canvasSize: CGSize(width: payload.canvasWidth, height: payload.canvasHeight),
-      imageOrigin: CGPoint(x: payload.imageOriginX, y: payload.imageOriginY), background: payload.background,
-      elements: payload.elements, version: payload.version)
+      // The app only writes whole-pixel origins; an edited file's fraction is rounded away, so document-space
+      // and image-space pixel grids always agree (the pixelate preview relies on it).
+      imageOrigin: CGPoint(x: payload.imageOriginX.rounded(), y: payload.imageOriginY.rounded()),
+      background: payload.background, elements: payload.elements, version: payload.version)
   }
 
   /// The file is untrusted: the canvas must be a drawable size and the origin finite, or rendering traps.
