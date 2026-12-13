@@ -181,8 +181,16 @@ public final class PixelateToolController: ToolController {
     context.saveGState()
     defer { context.restoreGState() }
     context.setShouldAntialias(false)
+    // One colour space per frame and plain components per tile: a `CGColor` per tile is too slow for the
+    // thousands of tiles of a large, fine region. Same sRGB grey as `MosaicPattern.cgColor`.
+    context.setFillColorSpace(CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB())
+    var components: [CGFloat] = [0, 0, 0, 1]
     for tile in tiles {
-      context.setFillColor(MosaicPattern.cgColor(gray: tile.gray))
+      let gray = CGFloat(tile.gray) / 255
+      components[0] = gray
+      components[1] = gray
+      components[2] = gray
+      context.setFillColor(components)
       context.fill(tile.rect)
     }
   }
