@@ -170,7 +170,9 @@ public final class SaveCoordinator {
 
   /// Applies a pending pixelate region before an explicit save of the editable file, on the main actor (the
   /// change reaches the nonisolated snapshot through the editor's usual publish). False, with the error
-  /// reported, when it could not be applied: the save must not run then.
+  /// reported, when it could not be applied: the save must not run then. The region is applied before the save
+  /// on purpose (saving first could write what it covers), so a save that fails afterwards leaves it applied,
+  /// as one undoable "Pixelate" step.
   private func commitPendingRegion() -> Bool {
     do {
       try handle.commitPendingRegion()
@@ -184,6 +186,8 @@ public final class SaveCoordinator {
   // MARK: JPEG write
 
   /// Flattens the document and replaces `target`. A failure is reported and leaves the document dirty.
+  /// A pending pixelate region is applied before the encode and the write, never after (the file must not hold
+  /// what it covers), so a failed encode or write leaves it applied, as one undoable "Pixelate" step.
   private func writeJPEG(to target: URL, for nsDocument: NSDocument, retarget: Bool, markSaved: Bool) {
     // The live text string must be part of the file.
     handle.canvas?.commitTextEdit()
