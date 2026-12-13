@@ -336,6 +336,34 @@ import struct SkitchoCore.Document
     #expect(handle.accessibilityLabel() == "Drag image out")
   }
 
+  /// A failed drag-out (a pending pixelate region that cannot be applied) is not retried on every mouse move
+  /// of the same press; the next press tries again.
+  @Test func dragHandleDoesNotRetryAFailedDragUntilTheNextPress() throws {
+    struct Failure: Error {}
+    var attempts = 0
+    let handle = DragOutHandleView()
+    handle.source = DragOutSource(
+      document: {
+        attempts += 1
+        throw Failure()
+      }, documentName: { nil })
+    func event(_ type: NSEvent.EventType) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+          eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+
+    handle.mouseDown(with: try event(.leftMouseDown))
+    handle.mouseDragged(with: try event(.leftMouseDragged))
+    handle.mouseDragged(with: try event(.leftMouseDragged))
+    #expect(attempts == 1)
+
+    handle.mouseDown(with: try event(.leftMouseDown))
+    handle.mouseDragged(with: try event(.leftMouseDragged))
+    #expect(attempts == 2)
+  }
+
   @Test func canvasSizeChangeResizesFrame() {
     let (editor, _) = makeEditor()
     let canvas = CanvasView(editor: editor)

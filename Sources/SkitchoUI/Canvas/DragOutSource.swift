@@ -87,6 +87,8 @@ public final class DragOutSource: NSObject, NSFilePromiseProviderDelegate {
 /// A small handle that starts the file-promise drag when dragged.
 final class DragOutHandleView: NSView, NSDraggingSource {
   var source: DragOutSource?
+  /// True once this press could not produce the document, so the moves that follow do not try again.
+  private var dragFailed = false
 
   override var intrinsicContentSize: NSSize { NSSize(width: 28, height: 22) }
 
@@ -117,10 +119,14 @@ final class DragOutHandleView: NSView, NSDraggingSource {
     tinted.draw(in: rect)
   }
 
-  override func mouseDown(with event: NSEvent) {}
+  override func mouseDown(with event: NSEvent) { dragFailed = false }
 
   override func mouseDragged(with event: NSEvent) {
-    guard let source, let provider = try? source.makeProvider() else { return }
+    guard let source, !dragFailed else { return }
+    guard let provider = try? source.makeProvider() else {
+      dragFailed = true
+      return
+    }
     let item = NSDraggingItem(pasteboardWriter: provider)
     let preview = NSImage(systemSymbolName: "photo", accessibilityDescription: nil) ?? NSImage()
     item.setDraggingFrame(NSRect(x: 0, y: 0, width: 32, height: 32), contents: preview)
