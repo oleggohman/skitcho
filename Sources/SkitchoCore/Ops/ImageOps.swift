@@ -7,7 +7,7 @@ public enum ImageOpError: Error, Equatable {
   case tooLarge
   /// The rectangle is empty, not finite or does not overlap the image/canvas.
   case invalidRect
-  /// A non-rectangle argument is unusable (non-positive scale, block size or amount).
+  /// A non-rectangle argument is unusable (non-positive scale, tile size or amount).
   case invalidArgument
   /// A bitmap context could not be created.
   case renderFailed

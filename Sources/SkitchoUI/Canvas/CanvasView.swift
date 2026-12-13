@@ -58,7 +58,7 @@ public final class CanvasView: NSView {
   private var textController: TextToolController?
   private var stampController: StampToolController?
   private var pixelateController: PixelateToolController?
-  /// Options bar (block size, Apply/Cancel) shown below a pending pixelate region.
+  /// Options bar (Coarse/Fine tile rows, Apply/Cancel) shown below a pending pixelate region.
   private(set) var pixelateBar: NSHostingView<PixelateBar>?
   private var cropController: CropToolController?
   /// Options bar (W×H, expand edges, Apply/Cancel) shown below the canvas while the crop tool is active.
