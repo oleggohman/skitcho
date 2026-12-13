@@ -29,16 +29,19 @@ public enum MosaicPattern {
   public static func tileSize(forShortSide shortSide: Int, rows: Int) -> Int {
     let rows = min(max(rows, rowsRange.lowerBound), rowsRange.upperBound)
     let side = max(shortSide, 0)
-    return max(minTileSize, (side + rows - 1) / rows)
+    // Rounded up without `side + rows - 1`, which overflows for a huge side.
+    return max(minTileSize, side / rows + (side % rows == 0 ? 0 : 1))
   }
 
   /// The tiles covering `region` (rounded to `.integral`) row-major from its top-left corner. Edge tiles are
-  /// clipped, tiles never overlap. Empty for an empty region or a `tileSize` below 1.
+  /// clipped, tiles never overlap. Empty for an empty region, a `tileSize` below 1 or a side longer than
+  /// `ImageOps.maxSide` (no image is that large, and the conversion to `Int` would trap).
   public static func tiles(in region: CGRect, tileSize: Int, seed: UInt64) -> [Tile] {
     guard region.origin.x.isFinite, region.origin.y.isFinite, region.width.isFinite, region.height.isFinite
     else { return [] }
     let region = region.integral
-    guard tileSize >= 1, region.width >= 1, region.height >= 1 else { return [] }
+    let limit = CGFloat(ImageOps.maxSide)
+    guard tileSize >= 1, (1...limit).contains(region.width), (1...limit).contains(region.height) else { return [] }
     let width = Int(region.width)
     let height = Int(region.height)
     // Clamping keeps `offset += step` from overflowing for huge tile sizes.

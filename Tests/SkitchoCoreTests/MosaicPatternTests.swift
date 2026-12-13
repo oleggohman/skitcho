@@ -109,6 +109,22 @@ import Testing
     #expect(tiles[0].rect == region.integral)
   }
 
+  @Test func hostileSizesGiveNoTilesInsteadOfTrapping() {
+    #expect(MosaicPattern.tiles(in: CGRect(x: 0, y: 0, width: 1e30, height: 4), tileSize: 4, seed: 1).isEmpty)
+    #expect(MosaicPattern.tiles(in: CGRect(x: 0, y: 0, width: 4, height: 1e30), tileSize: 4, seed: 1).isEmpty)
+    let over = CGFloat(ImageOps.maxSide + 1)
+    #expect(MosaicPattern.tiles(in: CGRect(x: 0, y: 0, width: over, height: 4), tileSize: 4, seed: 1).isEmpty)
+    // The largest image side still gets tiles.
+    let edge = CGRect(x: 0, y: 0, width: CGFloat(ImageOps.maxSide), height: 2)
+    #expect(MosaicPattern.tiles(in: edge, tileSize: ImageOps.maxSide, seed: 1).count == 1)
+  }
+
+  @Test func tileSizeOfAHugeSideDoesNotOverflow() {
+    #expect(MosaicPattern.tileSize(forShortSide: Int.max, rows: 4) == Int.max / 4 + 1)
+    #expect(MosaicPattern.tileSize(forShortSide: Int.max, rows: 20) == Int.max / 20 + 1)
+    #expect(MosaicPattern.tileSize(forShortSide: 101, rows: 4) == 26)
+  }
+
   @Test func emptyRegionGivesNoTiles() {
     #expect(MosaicPattern.tiles(in: .zero, tileSize: 4, seed: 1).isEmpty)
     #expect(MosaicPattern.tiles(in: CGRect(x: 0, y: 0, width: 5, height: 5), tileSize: 0, seed: 1).isEmpty)
